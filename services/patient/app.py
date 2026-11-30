@@ -4,7 +4,7 @@ import mysql.connector
 import requests
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import BILLING_URL, PORT
 from database import get_db_connection
@@ -103,6 +103,32 @@ def register():
         "completed_visits": 0,
     }), 201
 
+@app.post("/api/patients/login")
+def login():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return error_response("VALIDATION_ERROR", "Body must be JSON", 400)
+
+    email = get_text(body, "email").lower()
+    password = body.get("password")
+    if not email or not isinstance(password, str) or not password:
+        return error_response("VALIDATION_ERROR", "Email and password are required", 400)
+
+    connection = get_db_connection()
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT patient_id, name, password_hash FROM patients WHERE email = %s",
+            (email,),
+        )
+        patient = cursor.fetchone()
+    finally:
+        connection.close()
+
+    if patient is None or not check_password_hash(patient["password_hash"], password):
+        return error_response("INVALID_CREDENTIALS", "Wrong email or password", 401)
+
+    return jsonify({"patient_id": patient["patient_id"], "name": patient["name"]})
 
 if __name__ == "__main__":
     app.run(port=PORT)
