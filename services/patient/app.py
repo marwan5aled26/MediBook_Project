@@ -130,5 +130,48 @@ def login():
 
     return jsonify({"patient_id": patient["patient_id"], "name": patient["name"]})
 
+
+
+    # gets one patient without the password hash, or None
+def find_patient(patient_id):
+    connection = get_db_connection()
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT patient_id, name, email, phone, insurance_plan_code, completed_visits "
+            "FROM patients WHERE patient_id = %s",
+            (patient_id,),
+        )
+        return cursor.fetchone()
+    finally:
+        connection.close()
+
+
+@app.get("/api/patients/<int:patient_id>")
+def get_profile(patient_id):
+    patient = find_patient(patient_id)
+    if patient is None:
+        return error_response("NOT_FOUND", "Patient not found", 404)
+    return jsonify(patient)
+
+
+@app.put("/api/patients/<int:patient_id>/visits")
+def add_visit(patient_id):
+    connection = get_db_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE patients SET completed_visits = completed_visits + 1 WHERE patient_id = %s",
+            (patient_id,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    patient = find_patient(patient_id)
+    if patient is None:
+        return error_response("NOT_FOUND", "Patient not found", 404)
+    return jsonify(patient)
+
 if __name__ == "__main__":
     app.run(port=PORT)
