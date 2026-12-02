@@ -4,6 +4,9 @@ from dotenv import load_dotenv
 # Load environment variables from .env
 load_dotenv()
 
+T = 7
+PORT = 5002
+
 # Database configuration
 DB_CONFIG = {
     "host": os.getenv("DB_HOST"),

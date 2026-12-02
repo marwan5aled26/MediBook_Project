@@ -1,19 +1,20 @@
-
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import mysql.connector
 import requests
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 from database import get_db_connection
-from config import PORT, PATIENT_URL
+import config
+from config import PORT, PATIENT_URL, DOCTOR_URL
 
 # Create the Flask application
 app = Flask(__name__)
 
 CENT = Decimal("0.01")
-BOOKING_FEE = Decimal("27.00")
-LOYALTY_DISCOUNT_RATE = Decimal("0.10")
-LOYALTY_VISIT_THRESHOLD = 4
+BOOKING_FEE = Decimal(str(config.BOOKING_FEE)).quantize(CENT)
+LOYALTY_DISCOUNT_RATE = Decimal(str(config.LOYALTY_DISCOUNT_RATE))
+LOYALTY_VISIT_THRESHOLD = config.LOYALTY_THRESHOLD
 
 
 def error_response(code, message, status_code):
@@ -27,6 +28,17 @@ def error_response(code, message, status_code):
 
 def money(value):
     return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(e):
+    code = "NOT_FOUND" if e.code == 404 else "VALIDATION_ERROR"
+    return error_response(code, e.description, e.code)
+
+
+@app.route('/health', methods=['GET'])
+def health():
+    return jsonify({"service": "billing", "status": "UP"}), 200
 
 
 @app.route('/api/billing/plans/<string:plan_code>',methods=['GET'])
@@ -45,12 +57,15 @@ def get_billing_plan(plan_code):
         conn.close()
 
         if plan:
+            # Decimal -> number (jsonify would return strings like "50.00")
+            plan["coverage_percent"] = float(plan["coverage_percent"])
+            plan["max_coverage"] = float(plan["max_coverage"])
             return jsonify(plan), 200
         else:
-            return jsonify({"error": "Billing plan not found"}), 404
+            return error_response("NOT_FOUND", "Insurance plan not found", 404)
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        return error_response("INTERNAL_ERROR", "Failed to retrieve plan", 500)
 
 @app.route('/api/billing/quote', methods=['POST'])
 def get_billing_quote():
@@ -75,7 +90,7 @@ def get_billing_quote():
         return error_response("SERVICE_UNAVAILABLE", "Patient service is not available", 503)
 
     if patient_reply.status_code == 404:
-        return error_response("PATIENT_NOT_FOUND", "Patient not found", 404)
+        return error_response("NOT_FOUND", "Patient not found", 404)
     if patient_reply.status_code != 200:
         app.logger.error("Patient service returned HTTP %s", patient_reply.status_code)
         return error_response("SERVICE_UNAVAILABLE", "Patient service is not available", 503)
@@ -99,18 +114,33 @@ def get_billing_quote():
         app.logger.error("Patient service returned an invalid insurance plan code")
         return error_response("SERVICE_UNAVAILABLE", "Patient service returned an invalid response", 503)
 
+    try:
+        doctor_reply = requests.get(
+            f"{DOCTOR_URL}/api/doctors/{doctor_id}",
+            timeout=3,
+        )
+    except requests.RequestException:
+        app.logger.exception("Doctor service unavailable while creating billing quote")
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
+
+    if doctor_reply.status_code == 404:
+        return error_response("NOT_FOUND", "Doctor not found", 404)
+    if doctor_reply.status_code != 200:
+        app.logger.error("Doctor service returned HTTP %s", doctor_reply.status_code)
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
+
+    try:
+        doctor = doctor_reply.json()
+        consultation_fee = money(doctor["consultation_fee"])
+    except (ValueError, KeyError, TypeError, InvalidOperation):
+        app.logger.exception("Doctor service returned an invalid response")
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service returned an invalid response", 503)
+
     connection = None
     cursor = None
     try:
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT consultation_fee FROM doctors WHERE doctor_id = %s",
-            (doctor_id,),
-        )
-        doctor = cursor.fetchone()
-        if doctor is None:
-            return error_response("DOCTOR_NOT_FOUND", "Doctor not found", 404)
 
         plan = None
         if plan_code:
@@ -120,9 +150,8 @@ def get_billing_quote():
             )
             plan = cursor.fetchone()
             if plan is None:
-                return error_response("INSURANCE_PLAN_NOT_FOUND", "Insurance plan not found", 404)
+                return error_response("NOT_FOUND", "Insurance plan not found", 404)
 
-        consultation_fee = money(doctor["consultation_fee"])
         loyalty_discount = (
             money(consultation_fee * LOYALTY_DISCOUNT_RATE)
             if patient["completed_visits"] >= LOYALTY_VISIT_THRESHOLD
@@ -185,20 +214,6 @@ def create_invoice():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
         cursor.execute(
-            "SELECT patient_id, doctor_id FROM appointments WHERE appointment_id = %s",
-            (appointment_id,),
-        )
-        appointment = cursor.fetchone()
-        if appointment is None:
-            return error_response("APPOINTMENT_NOT_FOUND", "Appointment not found", 404)
-        if appointment["patient_id"] != patient_id or appointment["doctor_id"] != doctor_id:
-            return error_response(
-                "APPOINTMENT_MISMATCH",
-                "Appointment does not match the supplied patient and doctor",
-                400,
-            )
-
-        cursor.execute(
             "SELECT invoice_id FROM invoices WHERE appointment_id = %s",
             (appointment_id,),
         )
@@ -218,7 +233,7 @@ def create_invoice():
 
     try:
         quote_response = requests.post(
-            "http://127.0.0.1:5003/api/billing/quote",
+            f"http://127.0.0.1:{PORT}/api/billing/quote",
             json={"patient_id": patient_id, "doctor_id": doctor_id},
             timeout=3,
         )
@@ -318,7 +333,7 @@ def get_invoice(appointment_id):
         )
         invoice = cursor.fetchone()
         if not invoice:
-            return error_response("INVOICE_NOT_FOUND", "Invoice not found", 404)
+            return error_response("NOT_FOUND", "Invoice not found", 404)
         return jsonify(invoice), 200
     except mysql.connector.Error:
         app.logger.exception("Database unavailable while fetching invoice")

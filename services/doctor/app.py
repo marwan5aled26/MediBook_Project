@@ -1,5 +1,4 @@
-
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from database import get_db_connection
 
 # Create the Flask application
@@ -22,11 +21,14 @@ def error_response(code, message, status_code):
 def format_slot_time(slot):
     if slot is not None and slot["start_time"] is not None:
         total_seconds = int(slot["start_time"].total_seconds())
-
+        
         hours = total_seconds // 3600
         minutes = (total_seconds % 3600) // 60
 
         slot["start_time"] = f"{hours:02d}:{minutes:02d}"
+
+    if slot is not None and slot["slot_date"] is not None:
+        slot["slot_date"] = slot["slot_date"].isoformat()
 
     return slot
 
@@ -47,7 +49,7 @@ def format_doctor(doctor):
 @app.route('/health', methods=['GET'])
 def health_check():
     return jsonify({
-        "service": "doctor_service",
+        "service": "doctor",
         "status": "UP"
     }), 200
 
@@ -66,20 +68,26 @@ def get_doctors():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute("SELECT * FROM doctors")
+        specialty = request.args.get("specialty")
+
+        if specialty:
+            cursor.execute(
+                "SELECT * FROM doctors WHERE specialty = %s",
+                (specialty,)
+            )
+        else:
+            cursor.execute("SELECT * FROM doctors")
 
         doctors = cursor.fetchall()
 
         for doctor in doctors:
             format_doctor(doctor)
 
-        return jsonify({
-            "doctors": doctors
-        }), 200
+        return jsonify(doctors), 200
 
     except Exception:
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to retrieve doctors",
             500
         )
@@ -122,13 +130,11 @@ def get_doctor(doctor_id):
 
         format_doctor(doctor)
 
-        return jsonify({
-            "doctor": doctor
-        }), 200
+        return jsonify(doctor), 200
 
     except Exception:
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to retrieve doctor",
             500
         )
@@ -170,28 +176,32 @@ def get_doctor_slots(doctor_id):
                 404
             )
 
-        # Get doctor's slots
-        cursor.execute(
-            """
+        # Get doctor's available slots (optionally for one date)
+        date = request.args.get("date")
+
+        sql = """
             SELECT * FROM slots
             WHERE doctor_id = %s
-            ORDER BY slot_date, start_time
-            """,
-            (doctor_id,)
-        )
+            AND status = 'AVAILABLE'
+        """
+        params = [doctor_id]
 
+        if date:
+            sql += " AND slot_date = %s"
+            params.append(date)
+
+        sql += " ORDER BY slot_date, start_time"
+        cursor.execute(sql, params)
         slots = cursor.fetchall()
 
         for slot in slots:
             format_slot_time(slot)
 
-        return jsonify({
-            "slots": slots
-        }), 200
+        return jsonify(slots), 200
 
     except Exception:
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to retrieve doctor slots",
             500
         )
@@ -234,13 +244,11 @@ def get_slot(slot_id):
 
         format_slot_time(slot)
 
-        return jsonify({
-            "slot": slot
-        }), 200
+        return jsonify(slot), 200
 
     except Exception:
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to retrieve slot",
             500
         )
@@ -318,7 +326,7 @@ def reserve_slot(slot_id):
             connection.rollback()
 
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to reserve slot",
             500
         )
@@ -396,7 +404,7 @@ def release_slot(slot_id):
             connection.rollback()
 
         return error_response(
-            "INTERNAL_SERVER_ERROR",
+            "INTERNAL_ERROR",
             "Failed to release slot",
             500
         )
@@ -428,7 +436,7 @@ def handle_not_found(error):
 
 if __name__ == '__main__':
     app.run(
-        host='0.0.0.0',
+        host='127.0.0.1',
         port=5002,
         debug=True
     )
