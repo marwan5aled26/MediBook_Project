@@ -11,3 +11,27 @@ button:hover { background: #164a85; }
 .error { background: #fdecea; color: #b3261e; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
 .success { background: #e6f4ea; color: #1e6b34; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
 .link { text-align: center; margin-top: 14px; font-size: 14px; }
+
+/* extra styles for index.jsp and slots.jsp */
+.page { max-width: 900px; margin: 30px auto; padding: 0 16px; }
+.topbar { display: flex; justify-content: space-between; align-items: center;
+          background: #1d5fa8; color: #fff; padding: 12px 20px; border-radius: 8px; }
+.topbar a { color: #fff; }
+.brand { font-size: 20px; font-weight: bold; }
+.card { background: #fff; padding: 20px; border-radius: 8px; margin-top: 16px;
+        box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+.card h2 { margin: 0 0 12px; }
+.filter { display: flex; gap: 10px; align-items: center; }
+.filter select { width: auto; min-width: 200px; }
+.filter button { width: auto; margin-top: 0; padding: 9px 18px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e3e8ee; font-size: 14px; }
+th { color: #1d5fa8; }
+.btn { display: inline-block; background: #1d5fa8; color: #fff; padding: 6px 12px;
+       border-radius: 4px; text-decoration: none; font-size: 14px; }
+.btn:hover { background: #164a85; }
+.muted { color: #666; }
+.date-title { margin: 18px 0 8px; font-size: 16px; color: #1d5fa8; }
+.slots { display: flex; flex-wrap: wrap; gap: 10px; }
+.slot { border: 1px solid #1d5fa8; border-radius: 6px; padding: 8px 12px; text-align: center; }
+.slot .time { font-weight: bold; display: block; margin-bottom: 6px; }
