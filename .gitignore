@@ -11,3 +11,4 @@ __pycache__/
 
 # NetBeans local settings
 nb-configuration.xml
+*.zip
