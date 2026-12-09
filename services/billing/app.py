@@ -36,6 +36,12 @@ def handle_http_error(e):
     return error_response(code, e.description, e.code)
 
 
+@app.errorhandler(Exception)
+def handle_unexpected_error(e):
+    app.logger.exception("Unexpected error")
+    return error_response("INTERNAL_ERROR", "Unexpected server error", 500)
+
+
 @app.route('/health', methods=['GET'])
 def health():
     return jsonify({"service": "billing", "status": "UP"}), 200
@@ -64,8 +70,9 @@ def get_billing_plan(plan_code):
         else:
             return error_response("NOT_FOUND", "Insurance plan not found", 404)
 
-    except Exception:
-        return error_response("INTERNAL_ERROR", "Failed to retrieve plan", 500)
+    except mysql.connector.Error:
+        app.logger.exception("Billing database is not available")
+        return error_response("SERVICE_UNAVAILABLE", "Billing database is not available", 503)
 
 @app.route('/api/billing/quote', methods=['POST'])
 def get_billing_quote():
@@ -326,7 +333,7 @@ def get_invoice(appointment_id):
     cursor = None
     try:
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=True)
         cursor.execute(
             "SELECT * FROM invoices WHERE appointment_id = %s",
             (appointment_id,),
@@ -334,6 +341,10 @@ def get_invoice(appointment_id):
         invoice = cursor.fetchone()
         if not invoice:
             return error_response("NOT_FOUND", "Invoice not found", 404)
+        for field in ("consultation_fee", "loyalty_discount", "insurance_covered", "booking_fee", "total"):
+            invoice[field] = float(invoice[field])
+        if invoice.get("created_at") is not None:
+            invoice["created_at"] = str(invoice["created_at"])
         return jsonify(invoice), 200
     except mysql.connector.Error:
         app.logger.exception("Database unavailable while fetching invoice")
@@ -352,7 +363,17 @@ def cancel_invoice(appointment_id):
     cursor = None
     try:
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT status FROM invoices WHERE appointment_id = %s",
+            (appointment_id,),
+        )
+        invoice = cursor.fetchone()
+        if invoice is None:
+            return error_response("NOT_FOUND", "Invoice not found", 404)
+        if invoice["status"] != "ISSUED":
+            return error_response("INVALID_STATUS", "Invoice is already cancelled", 409)
+
         cursor.execute(
             "UPDATE invoices SET status = 'CANCELLED' WHERE appointment_id = %s",
             (appointment_id,),
