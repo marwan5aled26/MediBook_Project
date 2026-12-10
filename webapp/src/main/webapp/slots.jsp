@@ -44,7 +44,7 @@
                 <div class="slot">
                   <span class="time"><c:out value="${slot.startTime}"/></span>
                   <%-- the booking page (BookServlet / book.jsp) is built in Phase 2 --%>
-                  <a class="btn" href="${ctx}/book?doctor_id=${doctor.doctorId}&amp;slot_id=${slot.slotId}">Book</a>
+                  <a class="btn" href="${ctx}/qoute?doctor_id=${doctor.doctorId}&amp;slot_id=${slot.slotId}">Book</a>
                 </div>
               </c:forEach>
             </div>
