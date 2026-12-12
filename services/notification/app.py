@@ -1,9 +1,11 @@
+import mysql.connector
 import requests
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from config import (PORT, CLINIC_NAME, APPOINTMENT_URL, PATIENT_URL,
                     DOCTOR_URL, BILLING_URL)
+from database import get_db_connection
 
 app = Flask(__name__)
 
@@ -111,6 +113,37 @@ def send_to_console(data, subject, body, sms):
     print(f"SMS TO: {data['phone']} | {CLINIC_NAME}: {sms}\n", flush=True)
 
 
+def log_messages(data, notif_type, email_text, sms_text):
+    """Insert 2 rows (EMAIL + SMS) into notification_log."""
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        sql = (
+            "INSERT INTO notification_log "
+            "(appointment_id, patient_id, channel, type, message) "
+            "VALUES (%s, %s, %s, %s, %s)"
+        )
+        rows = [
+            (data["appointment_id"], data["patient_id"], "EMAIL", notif_type, email_text),
+            (data["appointment_id"], data["patient_id"], "SMS", notif_type, sms_text),
+        ]
+        cursor.executemany(sql, rows)
+        connection.commit()            # without this, nothing is saved
+    except mysql.connector.Error:
+        if connection is not None:
+            connection.rollback()
+        app.logger.exception("Database unavailable while logging notification")
+        raise ServiceError("SERVICE_UNAVAILABLE",
+                           "Notification database is not available", 503)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+
 @app.errorhandler(ServiceError)
 def handle_service_error(e):
     return error_response(e.code, e.message, e.status)
@@ -145,10 +178,13 @@ def send_notification():
         return error_response("SERVICE_UNAVAILABLE",
                               "A service returned an invalid response", 503)
 
+    email_text = f"[{CLINIC_NAME}] {subject}\n{body}"
+    sms_text = f"{CLINIC_NAME}: {sms}"
+
+    log_messages(data, notif_type, email_text, sms_text)
     send_to_console(data, subject, body, sms)
 
-    # temporary: step 4 will save to the DB and return 201 {"logged": 2}
-    return jsonify({"subject": subject, "email_body": body, "sms": sms}), 200
+    return jsonify({"logged": 2}), 201
 
 
 @app.errorhandler(HTTPException)
