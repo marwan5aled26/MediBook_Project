@@ -41,6 +41,36 @@ def fetch(service_name, url):
                            f"{service_name} service returned an invalid response", 503)
 
 
+def collect_data(appointment_id, notif_type):
+    """Call the other services and return everything the message needs."""
+    appointment = fetch("Appointment",
+                        f"{APPOINTMENT_URL}/api/appointments/{appointment_id}")
+    patient = fetch("Patient",
+                    f"{PATIENT_URL}/api/patients/{appointment['patient_id']}")
+    doctor = fetch("Doctor",
+                   f"{DOCTOR_URL}/api/doctors/{appointment['doctor_id']}")
+    slot = fetch("Doctor",
+                 f"{DOCTOR_URL}/api/slots/{appointment['slot_id']}")
+
+    invoice = None
+    if notif_type == "CONFIRMED":      # only CONFIRMED needs the price
+        invoice = fetch("Billing",
+                        f"{BILLING_URL}/api/billing/invoices/{appointment_id}")
+
+    return {
+        "appointment_id": appointment_id,
+        "patient_id": patient["patient_id"],
+        "patient_name": patient["name"],
+        "email": patient["email"],
+        "phone": patient["phone"],
+        "doctor_name": doctor["name"],
+        "room": doctor["room"],
+        "slot_date": slot["slot_date"],
+        "start_time": slot["start_time"],
+        "total": invoice["total"] if invoice else None,
+    }
+
+
 @app.errorhandler(ServiceError)
 def handle_service_error(e):
     return error_response(e.code, e.message, e.status)
@@ -67,8 +97,15 @@ def send_notification():
         return error_response("VALIDATION_ERROR",
                               f"type must be one of {', '.join(NOTIFICATION_TYPES)}", 400)
 
-   
-    return jsonify({"ok": True, "appointment_id": appointment_id, "type": notif_type}), 200
+    try:
+        data = collect_data(appointment_id, notif_type)
+    except (KeyError, TypeError):
+        app.logger.exception("A service returned an unexpected response")
+        return error_response("SERVICE_UNAVAILABLE",
+                              "A service returned an invalid response", 503)
+
+    # temporary: show what we collected 
+    return jsonify(data), 200
 
 
 @app.errorhandler(HTTPException)
