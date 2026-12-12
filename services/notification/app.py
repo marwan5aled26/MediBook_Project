@@ -187,6 +187,48 @@ def send_notification():
     return jsonify({"logged": 2}), 201
 
 
+@app.get("/api/notifications")
+def list_notifications():
+    raw_id = request.args.get("patient_id")
+    if raw_id is None:
+        return error_response("VALIDATION_ERROR", "patient_id is required", 400)
+    try:
+        patient_id = int(raw_id)
+    except ValueError:
+        return error_response("VALIDATION_ERROR",
+                              "patient_id must be a positive integer", 400)
+    if patient_id <= 0:
+        return error_response("VALIDATION_ERROR",
+                              "patient_id must be a positive integer", 400)
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT notification_id, appointment_id, patient_id, channel, "
+            "type, message, sent_at "
+            "FROM notification_log WHERE patient_id = %s "
+            "ORDER BY notification_id DESC",
+            (patient_id,),
+        )
+        rows = cursor.fetchall()
+    except mysql.connector.Error:
+        app.logger.exception("Database unavailable while listing notifications")
+        return error_response("SERVICE_UNAVAILABLE",
+                              "Notification database is not available", 503)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+    for row in rows:                      # TIMESTAMP -> string for jsonify
+        row["sent_at"] = str(row["sent_at"])
+
+    return jsonify(rows), 200
+
 @app.errorhandler(HTTPException)
 def handle_http_error(e):
     codes = {400: "VALIDATION_ERROR", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
