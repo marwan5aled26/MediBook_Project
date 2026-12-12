@@ -2,7 +2,8 @@ import requests
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from config import PORT, APPOINTMENT_URL, PATIENT_URL, DOCTOR_URL, BILLING_URL
+from config import (PORT, CLINIC_NAME, APPOINTMENT_URL, PATIENT_URL,
+                    DOCTOR_URL, BILLING_URL)
 
 app = Flask(__name__)
 
@@ -71,6 +72,45 @@ def collect_data(appointment_id, notif_type):
     }
 
 
+def build_messages(notif_type, d):
+    """Return (subject, email_body, sms_text) for one notification."""
+    n = d["appointment_id"]
+    first_name = d["patient_name"].split()[0] if d["patient_name"] else "Patient"
+    doctor, room = d["doctor_name"], d["room"]
+    date, time = d["slot_date"], d["start_time"]
+
+    if notif_type == "CONFIRMED":
+        amount = f"{d['total']:.2f}"
+        subject = f"Appointment #{n} confirmed"
+        body = (f"Dear {first_name}, your appointment with {doctor} is on "
+                f"{date} at {time}, room {room}. Amount due: {amount} EGP.")
+        sms = f"Appt #{n} confirmed {date} {time}. Pay {amount} EGP."
+    elif notif_type == "CANCELLED":
+        subject = f"Appointment #{n} cancelled"
+        body = (f"Dear {first_name}, your appointment with {doctor} on "
+                f"{date} at {time} has been cancelled.")
+        sms = f"Appt #{n} cancelled ({date} {time})."
+    elif notif_type == "COMPLETED":
+        subject = f"Appointment #{n} completed"
+        body = (f"Dear {first_name}, thank you for visiting {doctor} on "
+                f"{date}. We wish you good health.")
+        sms = f"Appt #{n} completed. Thank you for visiting."
+    else:  # RESCHEDULED
+        subject = f"Appointment #{n} rescheduled"
+        body = (f"Dear {first_name}, your appointment with {doctor} has been "
+                f"moved to {date} at {time}, room {room}.")
+        sms = f"Appt #{n} rescheduled to {date} {time}."
+
+    return subject, body, sms
+
+
+def send_to_console(data, subject, body, sms):
+    print(f"\nEMAIL TO: {data['email']}", flush=True)
+    print(f"Subject: [{CLINIC_NAME}] {subject}", flush=True)
+    print(f"Body: {body}", flush=True)
+    print(f"SMS TO: {data['phone']} | {CLINIC_NAME}: {sms}\n", flush=True)
+
+
 @app.errorhandler(ServiceError)
 def handle_service_error(e):
     return error_response(e.code, e.message, e.status)
@@ -99,13 +139,16 @@ def send_notification():
 
     try:
         data = collect_data(appointment_id, notif_type)
+        subject, body, sms = build_messages(notif_type, data)
     except (KeyError, TypeError):
         app.logger.exception("A service returned an unexpected response")
         return error_response("SERVICE_UNAVAILABLE",
                               "A service returned an invalid response", 503)
 
-    # temporary: show what we collected 
-    return jsonify(data), 200
+    send_to_console(data, subject, body, sms)
+
+    # temporary: step 4 will save to the DB and return 201 {"logged": 2}
+    return jsonify({"subject": subject, "email_body": body, "sms": sms}), 200
 
 
 @app.errorhandler(HTTPException)
