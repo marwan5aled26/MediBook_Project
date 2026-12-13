@@ -35,47 +35,85 @@ def book_appointment():
     slot_id = body.get("slot_id")
     reason = body.get("reason")
 
-    # Fetch patient information
-    patient=requests.get(f"{PATIENT_URL}/api/patients/{patient_id}")
-    if patient.status_code ==404:
-        return error_response("NOT_FOUND", "Patient not found", 404)
+    for value in (patient_id, doctor_id, slot_id):
+        if type(value) is not int or value <= 0:
+            return error_response("VALIDATION_ERROR", "patient_id, doctor_id and slot_id must be positive integers", 400)
+    if not isinstance(reason, str):
+        return error_response("VALIDATION_ERROR", "reason is required", 400)
 
-    Slot=requests.get(f"{DOCTOR_URL}/api/slots/{slot_id}")
-    if Slot.status_code ==404:
-        return error_response("NOT_FOUND", "Slot not found", 404)
+    try:
+        # Fetch patient information
+        patient=requests.get(f"{PATIENT_URL}/api/patients/{patient_id}", timeout=3)
+        if patient.status_code ==404:
+            return error_response("NOT_FOUND", "Patient not found", 404)
+        if patient.status_code != 200:
+            return error_response("SERVICE_UNAVAILABLE", "Patient service is not available", 503)
 
-    if doctor_id != Slot.json().get("doctor_id"):
-        return error_response("VALIDATION_ERROR", "Slot does not belong to the specified doctor", 400)
+        Slot=requests.get(f"{DOCTOR_URL}/api/slots/{slot_id}", timeout=3)
+        if Slot.status_code ==404:
+            return error_response("NOT_FOUND", "Slot not found", 404)
+        if Slot.status_code != 200:
+            return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
 
-    reserve=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/reserve")
+        if doctor_id != Slot.json().get("doctor_id"):
+            return error_response("VALIDATION_ERROR", "Slot does not belong to the specified doctor", 400)
+
+        # doctor info is fetched before reserving, so nothing can fail after the booking
+        doctor_info = requests.get(f"{DOCTOR_URL}/api/doctors/{doctor_id}", timeout=3)
+        if doctor_info.status_code == 404:
+            return error_response("NOT_FOUND", "Doctor not found", 404)
+        if doctor_info.status_code != 200:
+            return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
+
+        reserve=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/reserve", timeout=3)
+    except requests.RequestException:
+        app.logger.exception("A service is not available")
+        return error_response("SERVICE_UNAVAILABLE", "A required service is not available", 503)
 
     if reserve.status_code != 200:
         if reserve.status_code == 409:
-            return error_response("CONFLICT", "SLOT_NOT_AVAILABLE", 409)
+            return error_response("SLOT_NOT_AVAILABLE", f"Slot {slot_id} is already booked", 409)
         elif reserve.status_code == 404:
             return error_response("NOT_FOUND", "Slot not found", 404)
         else:
             return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
 
     appointment_id = None
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    cursor.execute(
-        "INSERT INTO appointments (patient_id, doctor_id, slot_id, reason, status) "
-        "VALUES (%s, %s, %s, %s, 'CONFIRMED')",
-        (patient_id, doctor_id, slot_id, reason),
-    )
-    appointment_id = cursor.lastrowid
-    connection.commit()
-    cursor.close()
-    connection.close()
-    billing=requests.post(f"{BILLING_URL}/api/billing/invoices", json={"appointment_id": appointment_id,
-                                                                       "patient_id": patient_id,
-                                                                       "doctor_id": doctor_id})
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "INSERT INTO appointments (patient_id, doctor_id, slot_id, reason, status) "
+            "VALUES (%s, %s, %s, %s, 'CONFIRMED')",
+            (patient_id, doctor_id, slot_id, reason),
+        )
+        appointment_id = cursor.lastrowid
+        connection.commit()
+        cursor.close()
+        connection.close()
+    except mysql.connector.Error:
+        app.logger.exception("Could not save the appointment")
+        try:
+            requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release", timeout=3)
+        except requests.RequestException:
+            app.logger.error(f"Failed to release slot {slot_id}")
+        return error_response("SERVICE_UNAVAILABLE", "Appointment database is not available", 503)
 
-    if billing.status_code != 201:
-        releaese=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release")
-        if releaese.status_code != 200:
+    # billing may answer with an error or be down: both mean compensation
+    try:
+        billing=requests.post(f"{BILLING_URL}/api/billing/invoices", json={"appointment_id": appointment_id,
+                                                                           "patient_id": patient_id,
+                                                                           "doctor_id": doctor_id}, timeout=3)
+        billing_ok = billing.status_code == 201
+    except requests.RequestException:
+        billing_ok = False
+
+    if not billing_ok:
+        try:
+            releaese=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release", timeout=3)
+            if releaese.status_code != 200:
+                app.logger.error(f"Failed to release slot {slot_id} after billing failure")
+        except requests.RequestException:
             app.logger.error(f"Failed to release slot {slot_id} after billing failure")
         connection = get_db_connection()
         cursor = connection.cursor()
@@ -106,19 +144,7 @@ def book_appointment():
         app.logger.exception(
             "Notification service unavailable for appointment %s", appointment_id
         )
-    doctor_info = requests.get(f"{DOCTOR_URL}/api/doctors/{doctor_id}")
-    if doctor_info.status_code == 200:
-        doctor_data = doctor_info.json()
-    else:
-        app.logger.error(
-            "Failed to fetch doctor info for doctor_id %s, status code: %s",
-            doctor_id,
-            doctor_info.status_code,
-        )
-        return error_response(
-            "SERVICE_UNAVAILABLE", "Doctor service is not available", 503
-        )
-
+    doctor_data = doctor_info.json()
     slot_data = Slot.json()
     invoice_data = billing.json()
     response_data = {
@@ -188,6 +214,8 @@ def get_appointments():
 
     if not patient_id:
         return error_response("VALIDATION_ERROR", "patient_id must be provided", 400)
+    if not patient_id.isdigit():
+        return error_response("VALIDATION_ERROR", "patient_id must be a positive integer", 400)
 
     connection = None
     cursor = None
