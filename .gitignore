@@ -13,3 +13,4 @@ __pycache__/
 nb-configuration.xml
 *.zip
 /.vs
+webapp/src/main/webapp/META-INF/
