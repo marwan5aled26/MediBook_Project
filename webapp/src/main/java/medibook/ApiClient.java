@@ -58,6 +58,15 @@ public class ApiClient {
                 .build());
     }
 
+    /** Same as post(url, json) but with your own timeout (used for the booking, which calls many services). */
+    public static Result post(String url, JsonObject json, int timeoutSeconds) {
+        return send(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(json)))
+                .build());
+    }
+
     public static Result put(String url) {
         return send(HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(5))

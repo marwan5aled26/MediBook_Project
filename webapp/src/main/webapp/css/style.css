@@ -35,3 +35,6 @@ th { color: #1d5fa8; }
 .slots { display: flex; flex-wrap: wrap; gap: 10px; }
 .slot { border: 1px solid #1d5fa8; border-radius: 6px; padding: 8px 12px; text-align: center; }
 .slot .time { font-weight: bold; display: block; margin-bottom: 6px; }
+
+/* confirmation.jsp: booking done but the notification failed */
+.warning { background: #fff4e5; color: #8a5300; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
