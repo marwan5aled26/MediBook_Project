@@ -21,6 +21,67 @@ def health():
 
 
 
+def release_slot(slot_id):
+    """Undo a reservation. Never raises: it only logs if it fails."""
+    try:
+        reply = requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release", timeout=3)
+        if reply.status_code != 200:
+            app.logger.error("Failed to release slot %s (HTTP %s)", slot_id, reply.status_code)
+    except requests.RequestException:
+        app.logger.error("Failed to release slot %s: Doctor service is down", slot_id)
+
+
+def cancel_appointment_row(appointment_id):
+    """Set the appointment to CANCELLED. Never raises: it only logs if it fails."""
+    connection = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE appointments SET status = 'CANCELLED' WHERE appointment_id = %s",
+            (appointment_id,),
+        )
+        connection.commit()
+        cursor.close()
+    except mysql.connector.Error:
+        app.logger.exception("Failed to cancel appointment %s", appointment_id)
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def slot_has_appointment(slot_id):
+    """True if a CONFIRMED appointment already uses this slot (or we cannot check)."""
+    connection = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT appointment_id FROM appointments WHERE slot_id = %s AND status = 'CONFIRMED'",
+            (slot_id,),
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        return len(rows) > 0
+    except mysql.connector.Error:
+        app.logger.exception("Could not check slot %s", slot_id)
+        return True
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def cancel_invoice(appointment_id):
+    """Billing may have saved the invoice even if its reply never reached us."""
+    try:
+        reply = requests.put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel", timeout=3)
+        if reply.status_code not in (200, 404):   # 404 = no invoice was saved
+            app.logger.error("Failed to cancel invoice of appointment %s (HTTP %s)",
+                             appointment_id, reply.status_code)
+    except requests.RequestException:
+        app.logger.error("Failed to cancel invoice of appointment %s: Billing is down", appointment_id)
+
+
 
 
 
@@ -65,10 +126,21 @@ def book_appointment():
         if doctor_info.status_code != 200:
             return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
 
-        reserve=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/reserve", timeout=3)
     except requests.RequestException:
         app.logger.exception("A service is not available")
         return error_response("SERVICE_UNAVAILABLE", "A required service is not available", 503)
+
+    try:
+        reserve = requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/reserve", timeout=3)
+    except requests.exceptions.ReadTimeout:
+        # the request arrived, so the slot may be BOOKED now
+        app.logger.error("Timeout while reserving slot %s", slot_id)
+        if not slot_has_appointment(slot_id):
+            release_slot(slot_id)
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service timed out", 503)
+    except requests.RequestException:
+        app.logger.exception("Doctor service is not available")
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
 
     if reserve.status_code != 200:
         if reserve.status_code == 409:
@@ -93,10 +165,7 @@ def book_appointment():
         connection.close()
     except mysql.connector.Error:
         app.logger.exception("Could not save the appointment")
-        try:
-            requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release", timeout=3)
-        except requests.RequestException:
-            app.logger.error(f"Failed to release slot {slot_id}")
+        release_slot(slot_id)
         return error_response("SERVICE_UNAVAILABLE", "Appointment database is not available", 503)
 
     # billing may answer with an error or be down: both mean compensation
@@ -109,20 +178,9 @@ def book_appointment():
         billing_ok = False
 
     if not billing_ok:
-        try:
-            releaese=requests.put(f"{DOCTOR_URL}/api/slots/{slot_id}/release", timeout=3)
-            if releaese.status_code != 200:
-                app.logger.error(f"Failed to release slot {slot_id} after billing failure")
-        except requests.RequestException:
-            app.logger.error(f"Failed to release slot {slot_id} after billing failure")
-        connection = get_db_connection()
-        cursor = connection.cursor()
-        cursor.execute("""
-                    UPDATE appointments SET status = 'CANCELLED' WHERE appointment_id = %s
-                """, (appointment_id,))
-        connection.commit()
-        cursor.close()
-        connection.close()
+        release_slot(slot_id)
+        cancel_appointment_row(appointment_id)
+        cancel_invoice(appointment_id)
         return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
 
     notification_status = "SENT"
