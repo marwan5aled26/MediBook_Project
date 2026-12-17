@@ -38,3 +38,13 @@ th { color: #1d5fa8; }
 
 /* confirmation.jsp: booking done but the notification failed */
 .warning { background: #fff4e5; color: #8a5300; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
+
+/* doctor.jsp */
+.filter { flex-wrap: wrap; }
+.filter input { width: auto; }
+.table-wrap { overflow-x: auto; }
+button.small { width: auto; margin-top: 0; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.status { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+.status.CONFIRMED { background: #e8f0fb; color: #1d5fa8; }
+.status.COMPLETED { background: #e6f4ea; color: #1e6b34; }
+.status.CANCELLED { background: #fdecea; color: #b3261e; }
