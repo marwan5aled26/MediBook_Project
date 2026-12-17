@@ -6,7 +6,7 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from config import BILLING_URL, PORT
+from config import BILLING_URL,APPOINTMENT_URL, PORT
 from database import get_db_connection
 
 app = Flask(__name__)
@@ -173,5 +173,24 @@ def add_visit(patient_id):
         return error_response("NOT_FOUND", "Patient not found", 404)
     return jsonify(patient)
 
+
+
+@app.route("/api/patients/<int:patient_id>/appointments", methods=["POST"])
+def get_appointments(patient_id):
+    patient = find_patient(patient_id)
+    if patient is None:
+        return error_response("NOT_FOUND", "Patient not found", 404)
+
+    try:
+        reply = requests.get(f"{APPOINTMENT_URL}/api/appointments?patient_id={patient_id}", timeout=3)
+    except requests.RequestException:
+        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+
+    if reply.status_code != 200:
+        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+
+    #let the returns patient and appointments in one response
+    appointments = reply.json()
+    return jsonify({"patient": patient, "appointments": appointments})            
 if __name__ == "__main__":
     app.run(port=PORT)

@@ -1,3 +1,4 @@
+from datetime import datetime
 from flask import Flask, jsonify,request
 from werkzeug.exceptions import HTTPException
 import requests
@@ -269,10 +270,31 @@ def get_appointment(appointment_id):
 @app.route("/api/appointments", methods=["GET"])
 def get_appointments():
     patient_id = request.args.get("patient_id")
+    doctor_id = request.args.get("doctor_id")
+    appointment_date = request.args.get("date")
 
-    if not patient_id:
+    if doctor_id is not None or appointment_date is not None:
+        if not doctor_id or not appointment_date:
+            return error_response(
+                "VALIDATION_ERROR",
+                "doctor_id and date must both be provided",
+                400,
+            )
+        if not doctor_id.isdigit() or int(doctor_id) <= 0:
+            return error_response(
+                "VALIDATION_ERROR", "doctor_id must be a positive integer", 400
+            )
+        try:
+            parsed_date = datetime.strptime(appointment_date, "%Y-%m-%d").date()
+            if parsed_date.isoformat() != appointment_date:
+                raise ValueError
+        except ValueError:
+            return error_response(
+                "VALIDATION_ERROR", "date must be in YYYY-MM-DD format", 400
+            )
+    elif not patient_id:
         return error_response("VALIDATION_ERROR", "patient_id must be provided", 400)
-    if not patient_id.isdigit():
+    elif not patient_id.isdigit():
         return error_response("VALIDATION_ERROR", "patient_id must be a positive integer", 400)
 
     connection = None
@@ -280,11 +302,20 @@ def get_appointments():
     try:
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
-
-        if patient_id:
+        if doctor_id is not None:
             cursor.execute(
-                "SELECT * "
-                "FROM appointments WHERE patient_id = %s Order BY created_at DESC",
+                "SELECT a.*, CAST(s.slot_date AS CHAR) AS slot_date "
+                "FROM appointments AS a "
+                "JOIN slots AS s ON s.slot_id = a.slot_id "
+                "AND s.doctor_id = a.doctor_id "
+                "WHERE a.doctor_id = %s AND s.slot_date = %s "
+                "ORDER BY s.start_time, a.appointment_id",
+                (int(doctor_id), parsed_date),
+            )
+        else:
+            cursor.execute(
+                "SELECT * FROM appointments "
+                "WHERE patient_id = %s ORDER BY created_at DESC",
                 (patient_id,),
             )
 
@@ -306,9 +337,6 @@ def get_appointments():
                 appointment[field] = str(appointment[field])
 
     return jsonify(appointments), 200
-
-
-
 
 
 @app.errorhandler(HTTPException)
