@@ -339,6 +339,56 @@ def get_appointments():
     return jsonify(appointments), 200
 
 
+@app.route("/api/appointments/<int:appointment_id>/cancel", methods=["PUT"])
+def cancel_appointment(appointment_id):
+    appointment = requests.get(f"http://127.0.0.1:{PORT}/api/appointments/{appointment_id}")
+    if appointment.status_code == 404:
+        return error_response("NOT_FOUND", f"Appointment {appointment_id} not found", 404)
+    appointment_data = appointment.json()
+    if appointment_data["status"] != "CONFIRMED":
+        return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be cancelled", 409)
+    connection = get_db_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        "UPDATE appointments SET status = 'CANCELLED' WHERE appointment_id = %s",
+        (appointment_id,),
+    )
+    connection.commit()
+    cursor.close()
+    connection.close()
+    release_reply = requests.put(f"{DOCTOR_URL}/api/slots/{appointment_data['slot_id']}/release")
+    invoiceCancel = requests.put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel")
+    if release_reply.status_code != 200:
+        app.logger.error(f"Failed to release slot {appointment_data['slot_id']} for appointment {appointment_id}")
+        return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
+    if invoiceCancel.status_code != 200:
+        app.logger.error(f"Failed to cancel invoice for appointment {appointment_id}")
+        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+    notification = requests.post(f"{NOTIFICATION_URL}/api/notifications/send", json={"appointment_id": appointment_id, "type": "CANCELLED"})
+    if notification.status_code != 201:
+        app.logger.error(f"Failed to send cancellation notification for appointment {appointment_id}")
+    return jsonify({"appointment_id": appointment_id, "status": "CANCELLED"}), 200
+
+@app.route("/api/appointments/<int:appointment_id>/complete", methods=["PUT"])
+def complete_appointment(appointment_id):
+    appointment = requests.get(f"http://127.0.0.1:{PORT}/api/appointments/{appointment_id}")
+    if appointment.status_code == 404:
+        return error_response("NOT_FOUND", f"Appointment {appointment_id} not found", 404)
+    appointment_data = appointment.json()
+    if appointment_data["status"] != "CONFIRMED":
+        return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be completed", 409)
+    connection = get_db_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        "UPDATE appointments SET status = 'COMPLETED' WHERE appointment_id = %s",
+        (appointment_id,),
+    )
+    connection.commit()
+    cursor.close()
+    connection.close()
+    return jsonify({"appointment_id": appointment_id, "status": "COMPLETED"}), 200
+
+
 @app.errorhandler(HTTPException)
 def handle_http_error(e):
     codes = {400: "VALIDATION_ERROR", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
