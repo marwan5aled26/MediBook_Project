@@ -1,8 +1,11 @@
 {
   "info": {
+    "_postman_id": "ca32aac0-08af-4a17-88d3-0230f20cd812",
     "name": "MediBook - Phase 2 API Collection",
     "description": "Postman collection for the MediBook Clinic Appointment System. Covers the implemented Appointment, Patient, Doctor, Billing, and Notification services. Base URLs are stored as collection variables. Requests marked ERROR CASE are intended to verify validation/not-found/conflict responses and should not change valid project data.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60658877",
+    "_collection_link": "https://go.postman.co/collection/60658877-ca32aac0-08af-4a17-88d3-0230f20cd812?source=collection_link"
   },
   "item": [
     {
@@ -10,7 +13,6 @@
       "item": [
         {
           "name": "Health Check",
-          "description": "Checks that the Appointment Service is running.",
           "event": [
             {
               "listen": "test",
@@ -28,13 +30,21 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{appointment_base}}/health",
+            "url": {
+              "raw": "{{appointment_base}}/health",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
             "description": "Checks that the Appointment Service is running."
-          }
+          },
+          "response": []
         },
         {
           "name": "Book Appointment",
-          "description": "Books an appointment using patient_id, doctor_id, slot_id, and reason.",
           "event": [
             {
               "listen": "test",
@@ -58,8 +68,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{appointment_base}}/api/appointments/book",
-            "description": "Books an appointment using patient_id, doctor_id, slot_id, and reason.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"Regular checkup\"\n}",
@@ -68,12 +76,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/book",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "book"
+              ]
+            },
+            "description": "Books an appointment using patient_id, doctor_id, slot_id, and reason."
+          },
+          "response": []
         },
         {
           "name": "Get Appointment",
-          "description": "Retrieves one appointment by appointment ID.",
           "event": [
             {
               "listen": "test",
@@ -91,13 +111,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{appointment_base}}/api/appointments/{{appointment_id}}",
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/{{appointment_id}}",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointment_id}}"
+              ]
+            },
             "description": "Retrieves one appointment by appointment ID."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Patient Appointments",
-          "description": "Lists appointments belonging to the specified patient.",
           "event": [
             {
               "listen": "test",
@@ -115,9 +145,25 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{appointment_base}}/api/appointments?patient_id={{patient_id}}",
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments?patient_id={{patient_id}}",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "patient_id",
+                  "value": "{{patient_id}}"
+                }
+              ]
+            },
             "description": "Lists appointments belonging to the specified patient."
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -126,7 +172,6 @@
       "item": [
         {
           "name": "Book Appointment - Invalid Body",
-          "description": "ERROR CASE: Sends an invalid body to verify request validation.",
           "event": [
             {
               "listen": "test",
@@ -150,8 +195,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{appointment_base}}/api/appointments/book",
-            "description": "ERROR CASE: Sends an invalid body to verify request validation.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": \"invalid\",\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"Test\"\n}",
@@ -160,12 +203,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/book",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "book"
+              ]
+            },
+            "description": "ERROR CASE: Sends an invalid body to verify request validation."
+          },
+          "response": []
         },
         {
           "name": "Get Appointment - Not Found",
-          "description": "ERROR CASE: Requests an appointment ID that should not exist.",
           "event": [
             {
               "listen": "test",
@@ -183,13 +238,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{appointment_base}}/api/appointments/999999",
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/999999",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "999999"
+              ]
+            },
             "description": "ERROR CASE: Requests an appointment ID that should not exist."
-          }
+          },
+          "response": []
         },
         {
           "name": "List Appointments - Missing Patient ID",
-          "description": "ERROR CASE: Omits required patient_id query parameter.",
           "event": [
             {
               "listen": "test",
@@ -207,13 +272,22 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{appointment_base}}/api/appointments",
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
+            },
             "description": "ERROR CASE: Omits required patient_id query parameter."
-          }
+          },
+          "response": []
         },
         {
           "name": "Book Appointment - Slot Already Booked",
-          "description": "ERROR CASE: Uses the known booked slot 1; expected conflict and no new booking.",
           "event": [
             {
               "listen": "test",
@@ -237,8 +311,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{appointment_base}}/api/appointments/book",
-            "description": "ERROR CASE: Uses the known booked slot 1; expected conflict and no new booking.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"slot_id\": 1,\n  \"reason\": \"Conflict test\"\n}",
@@ -247,8 +319,234 @@
                   "language": "json"
                 }
               }
+            },
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/book",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "book"
+              ]
+            },
+            "description": "ERROR CASE: Uses the known booked slot 1; expected conflict and no new booking."
+          },
+          "response": []
+        },
+        {
+          "name": "Book Appointment - Patient Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Response is JSON', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type') || '').to.include('application/json');",
+                  "});"
+                ]
+              }
             }
-          }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patient_id\": 999999, \"doctor_id\": 1, \"slot_id\": 2, \"reason\": \"Not found test\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/book",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "book"
+              ]
+            },
+            "description": "ERROR CASE: Uses non-existent patient_id 999999; expected 404 NOT_FOUND and no booking."
+          },
+          "response": [
+            {
+              "name": "Book Appointment - Patient Not Found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"patient_id\": 999999, \"doctor_id\": 1, \"slot_id\": 2, \"reason\": \"Not found test\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{appointment_base}}/api/appointments/book",
+                  "host": [
+                    "{{appointment_base}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "book"
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "Werkzeug/3.1.9 Python/3.13.3"
+                },
+                {
+                  "key": "Date",
+                  "value": "Thu, 17 Dec 2026 05:02:59 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "61"
+                },
+                {
+                  "key": "Connection",
+                  "value": "close"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Patient not found\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Book Appointment - 503 Service Unavailable (Compensation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 503', function () { pm.response.to.have.status(503); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"slot_id\": 3,\n  \"reason\": \"test compensation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{appointment_base}}/api/appointments/book",
+              "host": [
+                "{{appointment_base}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "book"
+              ]
+            },
+            "description": "Stop the Billing service (port 5003) before sending"
+          },
+          "response": [
+            {
+              "name": "Book Appointment - 503 Service Unavailable (Compensation)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"test compensation\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{appointment_base}}/api/appointments/book",
+                  "host": [
+                    "{{appointment_base}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "book"
+                  ]
+                }
+              },
+              "status": "SERVICE UNAVAILABLE",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "Werkzeug/3.1.9 Python/3.13.3"
+                },
+                {
+                  "key": "Date",
+                  "value": "Thu, 17 Dec 2026 01:31:52 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "86"
+                },
+                {
+                  "key": "Connection",
+                  "value": "close"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"SERVICE_UNAVAILABLE\",\n    \"message\": \"Billing service is not available\"\n  }\n}"
+            }
+          ]
         }
       ]
     },
@@ -257,7 +555,6 @@
       "item": [
         {
           "name": "Health Check",
-          "description": "Checks that the Patient Service is running.",
           "event": [
             {
               "listen": "test",
@@ -275,13 +572,21 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{patient_base}}/health",
+            "url": {
+              "raw": "{{patient_base}}/health",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
             "description": "Checks that the Patient Service is running."
-          }
+          },
+          "response": []
         },
         {
           "name": "Register Patient",
-          "description": "Registers a patient. Use a new email address for each successful registration.",
           "event": [
             {
               "listen": "test",
@@ -305,8 +610,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/register",
-            "description": "Registers a patient. Use a new email address for each successful registration.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman Test\",\n  \"email\": \"new.patient@example.com\",\n  \"phone\": \"01012345678\",\n  \"password\": \"Test123456\",\n  \"insurance_plan_code\": \"BASIC\"\n}",
@@ -315,12 +618,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/register",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "register"
+              ]
+            },
+            "description": "Registers a patient. Use a new email address for each successful registration."
+          },
+          "response": []
         },
         {
           "name": "Login Patient",
-          "description": "Authenticates a patient using email and password.",
           "event": [
             {
               "listen": "test",
@@ -344,8 +659,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/login",
-            "description": "Authenticates a patient using email and password.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"youssef.test123@example.com\",\n  \"password\": \"Test123456\"\n}",
@@ -354,12 +667,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/login",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "login"
+              ]
+            },
+            "description": "Authenticates a patient using email and password."
+          },
+          "response": []
         },
         {
           "name": "Get Patient Profile",
-          "description": "Retrieves a patient profile without exposing the password hash.",
           "event": [
             {
               "listen": "test",
@@ -377,13 +702,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{patient_base}}/api/patients/{{patient_id}}",
+            "url": {
+              "raw": "{{patient_base}}/api/patients/{{patient_id}}",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patient_id}}"
+              ]
+            },
             "description": "Retrieves a patient profile without exposing the password hash."
-          }
+          },
+          "response": []
         },
         {
           "name": "Update Patient Visits",
-          "description": "Increments the patient's completed_visits count. This changes data when sent.",
           "event": [
             {
               "listen": "test",
@@ -401,9 +736,21 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{patient_base}}/api/patients/{{patient_id}}/visits",
+            "url": {
+              "raw": "{{patient_base}}/api/patients/{{patient_id}}/visits",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patient_id}}",
+                "visits"
+              ]
+            },
             "description": "Increments the patient's completed_visits count. This changes data when sent."
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -412,7 +759,6 @@
       "item": [
         {
           "name": "Register Patient - Invalid Data",
-          "description": "ERROR CASE: Sends invalid registration fields; should fail validation without creating a patient.",
           "event": [
             {
               "listen": "test",
@@ -436,8 +782,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/register",
-            "description": "ERROR CASE: Sends invalid registration fields; should fail validation without creating a patient.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"phone\": \"123\",\n  \"password\": \"123\"\n}",
@@ -446,12 +790,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/register",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "register"
+              ]
+            },
+            "description": "ERROR CASE: Sends invalid registration fields; should fail validation without creating a patient."
+          },
+          "response": []
         },
         {
           "name": "Register Patient - Existing Email",
-          "description": "ERROR CASE: Uses the known existing email to verify duplicate-email conflict; no new patient should be created.",
           "event": [
             {
               "listen": "test",
@@ -475,8 +831,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/register",
-            "description": "ERROR CASE: Uses the known existing email to verify duplicate-email conflict; no new patient should be created.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Duplicate Test\",\n  \"email\": \"youssef.test123@example.com\",\n  \"phone\": \"01012345678\",\n  \"password\": \"Test123456\"\n}",
@@ -485,12 +839,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/register",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "register"
+              ]
+            },
+            "description": "ERROR CASE: Uses the known existing email to verify duplicate-email conflict; no new patient should be created."
+          },
+          "response": []
         },
         {
           "name": "Login Patient - Invalid Credentials",
-          "description": "ERROR CASE: Uses an incorrect password; should return unauthorized.",
           "event": [
             {
               "listen": "test",
@@ -514,8 +880,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/login",
-            "description": "ERROR CASE: Uses an incorrect password; should return unauthorized.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"youssef.test123@example.com\",\n  \"password\": \"WrongPassword\"\n}",
@@ -524,12 +888,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/login",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "login"
+              ]
+            },
+            "description": "ERROR CASE: Uses an incorrect password; should return unauthorized."
+          },
+          "response": []
         },
         {
           "name": "Get Patient Profile - Not Found",
-          "description": "ERROR CASE: Requests a patient ID that should not exist.",
           "event": [
             {
               "listen": "test",
@@ -547,13 +923,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{patient_base}}/api/patients/999999",
+            "url": {
+              "raw": "{{patient_base}}/api/patients/999999",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "999999"
+              ]
+            },
             "description": "ERROR CASE: Requests a patient ID that should not exist."
-          }
+          },
+          "response": []
         },
         {
           "name": "Update Visits - Patient Not Found",
-          "description": "ERROR CASE: Attempts to update a nonexistent patient; should return not found.",
           "event": [
             {
               "listen": "test",
@@ -571,13 +957,24 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{patient_base}}/api/patients/999999/visits",
+            "url": {
+              "raw": "{{patient_base}}/api/patients/999999/visits",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "999999",
+                "visits"
+              ]
+            },
             "description": "ERROR CASE: Attempts to update a nonexistent patient; should return not found."
-          }
+          },
+          "response": []
         },
         {
           "name": "Login Patient - Missing Fields",
-          "description": "ERROR CASE: Omits required login fields; should return validation error.",
           "event": [
             {
               "listen": "test",
@@ -601,8 +998,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{patient_base}}/api/patients/login",
-            "description": "ERROR CASE: Omits required login fields; should return validation error.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"\",\n  \"password\": \"\"\n}",
@@ -611,8 +1006,21 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{patient_base}}/api/patients/login",
+              "host": [
+                "{{patient_base}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "login"
+              ]
+            },
+            "description": "ERROR CASE: Omits required login fields; should return validation error."
+          },
+          "response": []
         }
       ]
     },
@@ -621,7 +1029,6 @@
       "item": [
         {
           "name": "Health Check",
-          "description": "Checks that the Doctor Service is running.",
           "event": [
             {
               "listen": "test",
@@ -639,13 +1046,21 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/health",
+            "url": {
+              "raw": "{{doctor_base}}/health",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
             "description": "Checks that the Doctor Service is running."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get All Doctors",
-          "description": "Returns all doctors.",
           "event": [
             {
               "listen": "test",
@@ -663,13 +1078,22 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
             "description": "Returns all doctors."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Doctors By Specialty",
-          "description": "Filters doctors by specialty.",
           "event": [
             {
               "listen": "test",
@@ -687,13 +1111,28 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors?specialty=Cardiology",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors?specialty=Cardiology",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "specialty",
+                  "value": "Cardiology"
+                }
+              ]
+            },
             "description": "Filters doctors by specialty."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Doctor By ID",
-          "description": "Retrieves one doctor by doctor ID.",
           "event": [
             {
               "listen": "test",
@@ -711,13 +1150,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors/{{doctor_id}}",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors/{{doctor_id}}",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctor_id}}"
+              ]
+            },
             "description": "Retrieves one doctor by doctor ID."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Doctor Slots",
-          "description": "Lists available slots for a doctor.",
           "event": [
             {
               "listen": "test",
@@ -735,13 +1184,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors/{{doctor_id}}/slots",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors/{{doctor_id}}/slots",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctor_id}}",
+                "slots"
+              ]
+            },
             "description": "Lists available slots for a doctor."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Doctor Slots By Date",
-          "description": "Lists available slots for a doctor on the specified date.",
           "event": [
             {
               "listen": "test",
@@ -759,13 +1219,30 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors/{{doctor_id}}/slots?date=2026-12-27",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors/{{doctor_id}}/slots?date=2026-12-27",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctor_id}}",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-27"
+                }
+              ]
+            },
             "description": "Lists available slots for a doctor on the specified date."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Slot By ID",
-          "description": "Retrieves one slot by slot ID.",
           "event": [
             {
               "listen": "test",
@@ -783,13 +1260,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/{{slot_id}}",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/{{slot_id}}",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "{{slot_id}}"
+              ]
+            },
             "description": "Retrieves one slot by slot ID."
-          }
+          },
+          "response": []
         },
         {
           "name": "Reserve Slot",
-          "description": "Reserves an available slot. Changes slot status to BOOKED.",
           "event": [
             {
               "listen": "test",
@@ -807,13 +1294,24 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/{{slot_id}}/reserve",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/{{slot_id}}/reserve",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "{{slot_id}}",
+                "reserve"
+              ]
+            },
             "description": "Reserves an available slot. Changes slot status to BOOKED."
-          }
+          },
+          "response": []
         },
         {
           "name": "Release Slot",
-          "description": "Releases a booked slot. Changes slot status to AVAILABLE.",
           "event": [
             {
               "listen": "test",
@@ -831,9 +1329,21 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/{{slot_id}}/release",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/{{slot_id}}/release",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "{{slot_id}}",
+                "release"
+              ]
+            },
             "description": "Releases a booked slot. Changes slot status to AVAILABLE."
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -842,7 +1352,6 @@
       "item": [
         {
           "name": "Get Doctor By ID - Not Found",
-          "description": "ERROR CASE: Requests a doctor ID that should not exist.",
           "event": [
             {
               "listen": "test",
@@ -860,13 +1369,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors/999999",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors/999999",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "999999"
+              ]
+            },
             "description": "ERROR CASE: Requests a doctor ID that should not exist."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Doctor Slots - Doctor Not Found",
-          "description": "ERROR CASE: Requests slots for a nonexistent doctor.",
           "event": [
             {
               "listen": "test",
@@ -884,13 +1403,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/doctors/999999/slots",
+            "url": {
+              "raw": "{{doctor_base}}/api/doctors/999999/slots",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "999999",
+                "slots"
+              ]
+            },
             "description": "ERROR CASE: Requests slots for a nonexistent doctor."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Slot By ID - Not Found",
-          "description": "ERROR CASE: Requests a slot ID that should not exist.",
           "event": [
             {
               "listen": "test",
@@ -908,13 +1438,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/999999",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/999999",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "999999"
+              ]
+            },
             "description": "ERROR CASE: Requests a slot ID that should not exist."
-          }
+          },
+          "response": []
         },
         {
           "name": "Reserve Slot - Already Booked",
-          "description": "ERROR CASE: Slot 1 is known to be BOOKED; expected conflict without changing data.",
           "event": [
             {
               "listen": "test",
@@ -932,13 +1472,24 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/1/reserve",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/1/reserve",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "1",
+                "reserve"
+              ]
+            },
             "description": "ERROR CASE: Slot 1 is known to be BOOKED; expected conflict without changing data."
-          }
+          },
+          "response": []
         },
         {
           "name": "Release Slot - Already Available",
-          "description": "ERROR CASE: Slot 2 is known to be AVAILABLE; expected invalid-status conflict without changing data.",
           "event": [
             {
               "listen": "test",
@@ -956,13 +1507,24 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/2/release",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/2/release",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "2",
+                "release"
+              ]
+            },
             "description": "ERROR CASE: Slot 2 is known to be AVAILABLE; expected invalid-status conflict without changing data."
-          }
+          },
+          "response": []
         },
         {
           "name": "Reserve Slot - Not Found",
-          "description": "ERROR CASE: Attempts to reserve a nonexistent slot; should return not found.",
           "event": [
             {
               "listen": "test",
@@ -980,9 +1542,21 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{doctor_base}}/api/slots/999999/reserve",
+            "url": {
+              "raw": "{{doctor_base}}/api/slots/999999/reserve",
+              "host": [
+                "{{doctor_base}}"
+              ],
+              "path": [
+                "api",
+                "slots",
+                "999999",
+                "reserve"
+              ]
+            },
             "description": "ERROR CASE: Attempts to reserve a nonexistent slot; should return not found."
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -991,7 +1565,6 @@
       "item": [
         {
           "name": "Health Check",
-          "description": "Checks that the Billing Service is running.",
           "event": [
             {
               "listen": "test",
@@ -1009,13 +1582,21 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{billing_base}}/health",
+            "url": {
+              "raw": "{{billing_base}}/health",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
             "description": "Checks that the Billing Service is running."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Billing Plan",
-          "description": "Retrieves an insurance plan by plan code.",
           "event": [
             {
               "listen": "test",
@@ -1033,13 +1614,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{billing_base}}/api/billing/plans/{{plan_code}}",
+            "url": {
+              "raw": "{{billing_base}}/api/billing/plans/{{plan_code}}",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "plans",
+                "{{plan_code}}"
+              ]
+            },
             "description": "Retrieves an insurance plan by plan code."
-          }
+          },
+          "response": []
         },
         {
           "name": "Create Billing Quote",
-          "description": "Calculates consultation fee, loyalty discount, insurance coverage, booking fee, and total.",
           "event": [
             {
               "listen": "test",
@@ -1063,8 +1655,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/quote",
-            "description": "Calculates consultation fee, loyalty discount, insurance coverage, booking fee, and total.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1\n}",
@@ -1073,12 +1663,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/quote",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "quote"
+              ]
+            },
+            "description": "Calculates consultation fee, loyalty discount, insurance coverage, booking fee, and total."
+          },
+          "response": []
         },
         {
           "name": "Get Invoice",
-          "description": "Retrieves the invoice associated with an appointment ID.",
           "event": [
             {
               "listen": "test",
@@ -1096,13 +1698,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{billing_base}}/api/billing/invoices/{{appointment_id}}",
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices/{{appointment_id}}",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices",
+                "{{appointment_id}}"
+              ]
+            },
             "description": "Retrieves the invoice associated with an appointment ID."
-          }
+          },
+          "response": []
         },
         {
           "name": "Create Invoice",
-          "description": "Creates an invoice for an appointment. Use only for an appointment without an existing invoice.",
           "event": [
             {
               "listen": "test",
@@ -1126,8 +1739,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/invoices",
-            "description": "Creates an invoice for an appointment. Use only for an appointment without an existing invoice.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"appointment_id\": 999998\n}",
@@ -1136,12 +1747,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "Creates an invoice for an appointment. Use only for an appointment without an existing invoice."
+          },
+          "response": []
         },
         {
           "name": "Cancel Invoice",
-          "description": "Cancels an issued invoice by appointment ID. Do not run against a real invoice unless cancellation is intended.",
           "event": [
             {
               "listen": "test",
@@ -1159,9 +1782,22 @@
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{billing_base}}/api/billing/invoices/999998/cancel",
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices/999998/cancel",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices",
+                "999998",
+                "cancel"
+              ]
+            },
             "description": "Cancels an issued invoice by appointment ID. Do not run against a real invoice unless cancellation is intended."
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -1170,7 +1806,6 @@
       "item": [
         {
           "name": "Get Billing Plan - Not Found",
-          "description": "ERROR CASE: Requests a plan code that should not exist.",
           "event": [
             {
               "listen": "test",
@@ -1188,13 +1823,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{billing_base}}/api/billing/plans/UNKNOWN_PLAN",
+            "url": {
+              "raw": "{{billing_base}}/api/billing/plans/UNKNOWN_PLAN",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "plans",
+                "UNKNOWN_PLAN"
+              ]
+            },
             "description": "ERROR CASE: Requests a plan code that should not exist."
-          }
+          },
+          "response": []
         },
         {
           "name": "Create Billing Quote - Invalid Body",
-          "description": "ERROR CASE: Sends invalid IDs to verify quote validation.",
           "event": [
             {
               "listen": "test",
@@ -1218,8 +1864,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/quote",
-            "description": "ERROR CASE: Sends invalid IDs to verify quote validation.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 0,\n  \"doctor_id\": 1\n}",
@@ -1228,12 +1872,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/quote",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "quote"
+              ]
+            },
+            "description": "ERROR CASE: Sends invalid IDs to verify quote validation."
+          },
+          "response": []
         },
         {
           "name": "Create Billing Quote - Patient Not Found",
-          "description": "ERROR CASE: Uses a nonexistent patient ID.",
           "event": [
             {
               "listen": "test",
@@ -1257,8 +1913,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/quote",
-            "description": "ERROR CASE: Uses a nonexistent patient ID.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 999999,\n  \"doctor_id\": 1\n}",
@@ -1267,12 +1921,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/quote",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "quote"
+              ]
+            },
+            "description": "ERROR CASE: Uses a nonexistent patient ID."
+          },
+          "response": []
         },
         {
           "name": "Get Invoice - Not Found",
-          "description": "ERROR CASE: Requests an invoice for an appointment with no invoice.",
           "event": [
             {
               "listen": "test",
@@ -1290,13 +1956,24 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{billing_base}}/api/billing/invoices/999999",
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices/999999",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices",
+                "999999"
+              ]
+            },
             "description": "ERROR CASE: Requests an invoice for an appointment with no invoice."
-          }
+          },
+          "response": []
         },
         {
           "name": "Create Invoice - Already Exists",
-          "description": "ERROR CASE: Appointment 1 already has an invoice; expected conflict and no duplicate invoice.",
           "event": [
             {
               "listen": "test",
@@ -1320,8 +1997,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/invoices",
-            "description": "ERROR CASE: Appointment 1 already has an invoice; expected conflict and no duplicate invoice.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 1,\n  \"doctor_id\": 1,\n  \"appointment_id\": 1\n}",
@@ -1330,12 +2005,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "ERROR CASE: Appointment 1 already has an invoice; expected conflict and no duplicate invoice."
+          },
+          "response": []
         },
         {
           "name": "Create Invoice - Invalid Body",
-          "description": "ERROR CASE: Sends invalid invoice identifiers; should return validation error without creating an invoice.",
           "event": [
             {
               "listen": "test",
@@ -1359,8 +2046,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{billing_base}}/api/billing/invoices",
-            "description": "ERROR CASE: Sends invalid invoice identifiers; should return validation error without creating an invoice.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"patient_id\": 0,\n  \"doctor_id\": 1,\n  \"appointment_id\": 999999\n}",
@@ -1369,8 +2054,21 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{billing_base}}/api/billing/invoices",
+              "host": [
+                "{{billing_base}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "ERROR CASE: Sends invalid invoice identifiers; should return validation error without creating an invoice."
+          },
+          "response": []
         }
       ]
     },
@@ -1379,7 +2077,6 @@
       "item": [
         {
           "name": "Health Check",
-          "description": "Checks that the Notification Service is running.",
           "event": [
             {
               "listen": "test",
@@ -1397,13 +2094,21 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{notification_base}}/health",
+            "url": {
+              "raw": "{{notification_base}}/health",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
             "description": "Checks that the Notification Service is running."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Patient Notifications",
-          "description": "Lists notification log entries for a patient.",
           "event": [
             {
               "listen": "test",
@@ -1421,13 +2126,28 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{notification_base}}/api/notifications?patient_id={{patient_id}}",
+            "url": {
+              "raw": "{{notification_base}}/api/notifications?patient_id={{patient_id}}",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "patient_id",
+                  "value": "{{patient_id}}"
+                }
+              ]
+            },
             "description": "Lists notification log entries for a patient."
-          }
+          },
+          "response": []
         },
         {
           "name": "Send Notification",
-          "description": "Generates and logs EMAIL and SMS notification records for an appointment. Sending adds records to the database.",
           "event": [
             {
               "listen": "test",
@@ -1451,8 +2171,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{notification_base}}/api/notifications/send",
-            "description": "Generates and logs EMAIL and SMS notification records for an appointment. Sending adds records to the database.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointment_id\": 1,\n  \"type\": \"COMPLETED\"\n}",
@@ -1461,8 +2179,21 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{notification_base}}/api/notifications/send",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "send"
+              ]
+            },
+            "description": "Generates and logs EMAIL and SMS notification records for an appointment. Sending adds records to the database."
+          },
+          "response": []
         }
       ]
     },
@@ -1471,7 +2202,6 @@
       "item": [
         {
           "name": "Send Notification - Invalid Body",
-          "description": "ERROR CASE: Sends an invalid appointment ID to verify validation; no notification should be logged.",
           "event": [
             {
               "listen": "test",
@@ -1495,8 +2225,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{notification_base}}/api/notifications/send",
-            "description": "ERROR CASE: Sends an invalid appointment ID to verify validation; no notification should be logged.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointment_id\": 0,\n  \"type\": \"CONFIRMED\"\n}",
@@ -1505,12 +2233,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{notification_base}}/api/notifications/send",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "send"
+              ]
+            },
+            "description": "ERROR CASE: Sends an invalid appointment ID to verify validation; no notification should be logged."
+          },
+          "response": []
         },
         {
           "name": "Send Notification - Invalid Type",
-          "description": "ERROR CASE: Uses an unsupported notification type; no notification should be logged.",
           "event": [
             {
               "listen": "test",
@@ -1534,8 +2274,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{notification_base}}/api/notifications/send",
-            "description": "ERROR CASE: Uses an unsupported notification type; no notification should be logged.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointment_id\": 1,\n  \"type\": \"UNKNOWN\"\n}",
@@ -1544,12 +2282,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{notification_base}}/api/notifications/send",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "send"
+              ]
+            },
+            "description": "ERROR CASE: Uses an unsupported notification type; no notification should be logged."
+          },
+          "response": []
         },
         {
           "name": "Send Notification - Appointment Not Found",
-          "description": "ERROR CASE: Uses a nonexistent appointment ID; should return not found and should not log notifications.",
           "event": [
             {
               "listen": "test",
@@ -1573,8 +2323,6 @@
                 "type": "text"
               }
             ],
-            "url": "{{notification_base}}/api/notifications/send",
-            "description": "ERROR CASE: Uses a nonexistent appointment ID; should return not found and should not log notifications.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"appointment_id\": 999999,\n  \"type\": \"CANCELLED\"\n}",
@@ -1583,12 +2331,24 @@
                   "language": "json"
                 }
               }
-            }
-          }
+            },
+            "url": {
+              "raw": "{{notification_base}}/api/notifications/send",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "send"
+              ]
+            },
+            "description": "ERROR CASE: Uses a nonexistent appointment ID; should return not found and should not log notifications."
+          },
+          "response": []
         },
         {
           "name": "Get Patient Notifications - Missing Patient ID",
-          "description": "ERROR CASE: Omits the required patient_id query parameter.",
           "event": [
             {
               "listen": "test",
@@ -1606,13 +2366,22 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{notification_base}}/api/notifications",
+            "url": {
+              "raw": "{{notification_base}}/api/notifications",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
             "description": "ERROR CASE: Omits the required patient_id query parameter."
-          }
+          },
+          "response": []
         },
         {
           "name": "Get Patient Notifications - Invalid Patient ID",
-          "description": "ERROR CASE: Uses a non-numeric patient_id query parameter.",
           "event": [
             {
               "listen": "test",
@@ -1630,9 +2399,25 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{notification_base}}/api/notifications?patient_id=not-a-number",
+            "url": {
+              "raw": "{{notification_base}}/api/notifications?patient_id=not-a-number",
+              "host": [
+                "{{notification_base}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "patient_id",
+                  "value": "not-a-number"
+                }
+              ]
+            },
             "description": "ERROR CASE: Uses a non-numeric patient_id query parameter."
-          }
+          },
+          "response": []
         }
       ]
     }
@@ -1640,53 +2425,43 @@
   "variable": [
     {
       "key": "appointment_base",
-      "value": "http://127.0.0.1:5001",
-      "type": "string"
+      "value": "http://127.0.0.1:5001"
     },
     {
       "key": "doctor_base",
-      "value": "http://127.0.0.1:5002",
-      "type": "string"
+      "value": "http://127.0.0.1:5002"
     },
     {
       "key": "billing_base",
-      "value": "http://127.0.0.1:5003",
-      "type": "string"
+      "value": "http://127.0.0.1:5003"
     },
     {
       "key": "patient_base",
-      "value": "http://127.0.0.1:5004",
-      "type": "string"
+      "value": "http://127.0.0.1:5004"
     },
     {
       "key": "notification_base",
-      "value": "http://127.0.0.1:5005",
-      "type": "string"
+      "value": "http://127.0.0.1:5005"
     },
     {
       "key": "patient_id",
-      "value": "1",
-      "type": "string"
+      "value": "1"
     },
     {
       "key": "doctor_id",
-      "value": "1",
-      "type": "string"
+      "value": "1"
     },
     {
       "key": "slot_id",
-      "value": "2",
-      "type": "string"
+      "value": "2"
     },
     {
       "key": "appointment_id",
-      "value": "1",
-      "type": "string"
+      "value": "1"
     },
     {
       "key": "plan_code",
-      "value": "BASIC",
-      "type": "string"
+      "value": "BASIC"
     }
   ]
 }
