@@ -47,7 +47,7 @@
 
       <p class="link">
         <a href="${ctx}/doctors">&larr; Back to doctors</a>
-        <a href="${ctx}/my-appointments" style="float:right">View my appointments &rarr;>
+        <a href="${ctx}/my-appointments" style="float:right">View my appointments &rarr;</a>
       </p>
     </div>
   </div>
