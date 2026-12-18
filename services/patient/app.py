@@ -175,7 +175,7 @@ def add_visit(patient_id):
 
 
 
-@app.route("/api/patients/<int:patient_id>/appointments", methods=["POST"])
+@app.route("/api/patients/<int:patient_id>/appointments", methods=["GET","POST"])
 def get_appointments(patient_id):
     patient = find_patient(patient_id)
     if patient is None:
