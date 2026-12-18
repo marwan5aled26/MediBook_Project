@@ -47,7 +47,7 @@
 
       <p class="link">
         <a href="${ctx}/doctors">&larr; Back to doctors</a>
-        <%-- add a link to "My appointments" here when MyAppointmentsServlet exists (Phase 3) --%>
+        <a href="${ctx}/my-appointments" style="float:right">View my appointments &rarr;>
       </p>
     </div>
   </div>
