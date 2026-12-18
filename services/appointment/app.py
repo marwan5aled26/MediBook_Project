@@ -339,58 +339,117 @@ def get_appointments():
     return jsonify(appointments), 200
 
 
+def call_put(url):
+    """PUT to another service. Returns the HTTP status, or None if it did not answer."""
+    try:
+        return requests.put(url, timeout=3).status_code
+    except requests.RequestException:
+        app.logger.error("No answer from %s", url)
+        return None
+
+
+def set_status(appointment_id, old_status, new_status):
+    """Change the status only if it is still old_status. True if a row changed."""
+    connection = get_db_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE appointments SET status = %s WHERE appointment_id = %s AND status = %s",
+            (new_status, appointment_id, old_status),
+        )
+        connection.commit()
+        changed = cursor.rowcount == 1
+        cursor.close()
+        return changed
+    finally:
+        connection.close()
+
+
+def undo_status(appointment_id, current_status):
+    """Compensation: put the appointment back to CONFIRMED."""
+    try:
+        set_status(appointment_id, current_status, "CONFIRMED")
+    except mysql.connector.Error:
+        app.logger.exception("Could not restore appointment %s", appointment_id)
+
+
+def notify(appointment_id, notif_type):
+    """Best effort: a failed notification never fails the request."""
+    try:
+        reply = requests.post(
+            f"{NOTIFICATION_URL}/api/notifications/send",
+            json={"appointment_id": appointment_id, "type": notif_type},
+            timeout=3,
+        )
+        if reply.status_code != 201:
+            app.logger.error("Notification %s failed for appointment %s", notif_type, appointment_id)
+    except requests.RequestException:
+        app.logger.error("Notification service is down (appointment %s)", appointment_id)
+
+
 @app.route("/api/appointments/<int:appointment_id>/cancel", methods=["PUT"])
 def cancel_appointment(appointment_id):
-    appointment = requests.get(f"http://127.0.0.1:{PORT}/api/appointments/{appointment_id}")
-    if appointment.status_code == 404:
-        return error_response("NOT_FOUND", f"Appointment {appointment_id} not found", 404)
-    appointment_data = appointment.json()
-    if appointment_data["status"] != "CONFIRMED":
-        return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be cancelled", 409)
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    cursor.execute(
-        "UPDATE appointments SET status = 'CANCELLED' WHERE appointment_id = %s",
-        (appointment_id,),
-    )
-    connection.commit()
-    cursor.close()
-    connection.close()
-    release_reply = requests.put(f"{DOCTOR_URL}/api/slots/{appointment_data['slot_id']}/release")
-    if release_reply.status_code != 200:
-        app.logger.error(f"Failed to release slot {appointment_data['slot_id']} for appointment {appointment_id}")
+    # 1. load the appointment
+    reply, status = get_appointment(appointment_id)
+    if status != 200:
+        return reply, status
+    slot_id = reply.get_json()["slot_id"]
+
+    # 2. CONFIRMED -> CANCELLED (only one request can win)
+    try:
+        if not set_status(appointment_id, "CONFIRMED", "CANCELLED"):
+            return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be cancelled", 409)
+    except mysql.connector.Error:
+        app.logger.exception("Could not cancel appointment %s", appointment_id)
+        return error_response("SERVICE_UNAVAILABLE", "Appointment database is not available", 503)
+
+    # 3. release the slot (409 = it is already AVAILABLE)
+    slot_url = f"{DOCTOR_URL}/api/slots/{slot_id}"
+    if call_put(f"{slot_url}/release") not in (200, 409):
+        call_put(f"{slot_url}/reserve")   # in case the release happened but the reply was lost
+        undo_status(appointment_id, "CANCELLED")
         return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
 
+    # 4. cancel the invoice (404 = no invoice, 409 = already cancelled)
+    if call_put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel") not in (200, 404, 409):
+        if call_put(f"{slot_url}/reserve") == 200:
+            undo_status(appointment_id, "CANCELLED")
+            return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+        app.logger.error("Invoice of appointment %s is still ISSUED", appointment_id)
 
-    invoiceCancel = requests.put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel")
-    if invoiceCancel.status_code != 200:
-        app.logger.error(f"Failed to cancel invoice for appointment {appointment_id}")
-        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+    # 5. notify; a failure here does not undo the cancellation
+    notify(appointment_id, "CANCELLED")
 
-        
-    notification = requests.post(f"{NOTIFICATION_URL}/api/notifications/send", json={"appointment_id": appointment_id, "type": "CANCELLED"})
-    if notification.status_code != 201:
-        app.logger.error(f"Failed to send cancellation notification for appointment {appointment_id}")
-    return jsonify({"appointment_id": appointment_id, "status": "CANCELLED"}), 200
+    # 6. return the updated appointment
+    return get_appointment(appointment_id)
+
 
 @app.route("/api/appointments/<int:appointment_id>/complete", methods=["PUT"])
 def complete_appointment(appointment_id):
-    appointment = requests.get(f"http://127.0.0.1:{PORT}/api/appointments/{appointment_id}")
-    if appointment.status_code == 404:
-        return error_response("NOT_FOUND", f"Appointment {appointment_id} not found", 404)
-    appointment_data = appointment.json()
-    if appointment_data["status"] != "CONFIRMED":
-        return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be completed", 409)
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    cursor.execute(
-        "UPDATE appointments SET status = 'COMPLETED' WHERE appointment_id = %s",
-        (appointment_id,),
-    )
-    connection.commit()
-    cursor.close()
-    connection.close()
-    return jsonify({"appointment_id": appointment_id, "status": "COMPLETED"}), 200
+    # 1. load the appointment
+    reply, status = get_appointment(appointment_id)
+    if status != 200:
+        return reply, status
+    patient_id = reply.get_json()["patient_id"]
+
+    # 2. CONFIRMED -> COMPLETED
+    try:
+        if not set_status(appointment_id, "CONFIRMED", "COMPLETED"):
+            return error_response("INVALID_STATUS", f"Appointment {appointment_id} cannot be completed", 409)
+    except mysql.connector.Error:
+        app.logger.exception("Could not complete appointment %s", appointment_id)
+        return error_response("SERVICE_UNAVAILABLE", "Appointment database is not available", 503)
+
+    # 3. add 1 visit to the patient (this is how the loyalty discount starts)
+    if call_put(f"{PATIENT_URL}/api/patients/{patient_id}/visits") != 200:
+        undo_status(appointment_id, "COMPLETED")
+        return error_response("SERVICE_UNAVAILABLE", "Patient service is not available", 503)
+
+    # 4. notify; a failure here does not undo the visit
+    notify(appointment_id, "COMPLETED")
+
+    # 5. return the updated appointment
+    return get_appointment(appointment_id)
 
 
 @app.route("/api/appointments/<int:appointment_id>/reschedule", methods=["PUT"])
