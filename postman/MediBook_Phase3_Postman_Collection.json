@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "ca32aac0-08af-4a17-88d3-0230f20cd812",
-    "name": "MediBook - Phase 2 API Collection",
-    "description": "Postman collection for the MediBook Clinic Appointment System. Covers the implemented Appointment, Patient, Doctor, Billing, and Notification services. Base URLs are stored as collection variables. Requests marked ERROR CASE are intended to verify validation/not-found/conflict responses and should not change valid project data.",
+    "name": "MediBook - Phase 2 + Phase 3 API Collection (Code Audited)",
+    "description": "Postman collection for the MediBook Clinic Appointment System. Covers the implemented Appointment, Patient, Doctor, Billing, and Notification services. Base URLs are stored as collection variables. Requests marked ERROR CASE are intended to verify validation/not-found/conflict responses and should not change valid project data.\nPhase 3 routes and ports were derived from Flask app.py decorators and config.py. Mutating operations are labeled; error-case IDs may require prepared data. JSP Servlet/page endpoints are outside Flask API collection scope.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "60658877",
     "_collection_link": "https://go.postman.co/collection/60658877-ca32aac0-08af-4a17-88d3-0230f20cd812?source=collection_link"
@@ -162,6 +162,61 @@
               ]
             },
             "description": "Lists appointments belonging to the specified patient."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Appointment - State-changing",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/{{appointment_id}}/cancel",
+            "description": "Expected 200 with appointment_id and status CANCELLED. Requires CONFIRMED appointment; releases slot, cancels invoice, may notify."
+          },
+          "response": []
+        },
+        {
+          "name": "Complete Appointment - State-changing",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/{{appointment_id}}/complete",
+            "description": "Expected 200 with appointment_id and status COMPLETED. Requires CONFIRMED appointment. Endpoint itself changes appointment status."
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor Appointments by Doctor and Date (F1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments?doctor_id={{doctor_id}}&date={{appointment_date}}",
+            "description": "Expected 200 JSON array, ordered by slot start time then appointment id."
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule Appointment (F2) - State-changing",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 200 response containing message, appointment_id, status, old_slot_id, new_slot_id, old_slot_released, notification. Requires confirmed appointment and available slot for same doctor.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": {{new_slot_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         }
@@ -547,6 +602,236 @@
               "body": "{\n  \"error\": {\n    \"code\": \"SERVICE_UNAVAILABLE\",\n    \"message\": \"Billing service is not available\"\n  }\n}"
             }
           ]
+        },
+        {
+          "name": "Cancel Appointment - Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/999999/cancel",
+            "description": "Expected 404 NOT_FOUND; nonexistent ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Appointment - Invalid Status",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/{{cancelled_appointment_id}}/cancel",
+            "description": "Expected 409 INVALID_STATUS only when ID is existing non-CONFIRMED appointment. Otherwise this may change state; prepare test data."
+          },
+          "response": []
+        },
+        {
+          "name": "Complete Appointment - Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/999999/complete",
+            "description": "Expected 404 NOT_FOUND; nonexistent ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Complete Appointment - Invalid Status",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/{{completed_appointment_id}}/complete",
+            "description": "Expected 409 INVALID_STATUS only when ID is existing non-CONFIRMED appointment. Prepare test data."
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor Appointments - Missing date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments?doctor_id={{doctor_id}}",
+            "description": "Expected 400 VALIDATION_ERROR; doctor_id and date must both be provided."
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor Appointments - Invalid date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments?doctor_id={{doctor_id}}&date=27-12-2026",
+            "description": "Expected 400 VALIDATION_ERROR; date format is YYYY-MM-DD."
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Appointment Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/999999/reschedule",
+            "description": "Expected 404 NOT_FOUND.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Invalid new_slot_id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 400 VALIDATION_ERROR for new_slot_id zero.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Same Slot",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 400 VALIDATION_ERROR if new_slot_id equals current slot. Configure accordingly.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": {{slot_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - New Slot Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 404 NOT_FOUND for nonexistent new slot.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": 999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Different Doctor Slot",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 400 VALIDATION_ERROR if new slot belongs to another doctor. Prepare matching test setup.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Slot Unavailable",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 409 SLOT_NOT_AVAILABLE for booked/assigned new slot. Prepare test setup.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_slot_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor Appointments - Database Unavailable",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments?doctor_id={{doctor_id}}&date={{appointment_date}}",
+            "description": "Expected 503 SERVICE_UNAVAILABLE if Appointment Service database connection fails. Read-only; test only in isolated environment by temporarily disabling DB access."
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule - Doctor Service Unavailable",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{appointment_base}}/api/appointments/{{confirmed_appointment_id}}/reschedule",
+            "description": "Expected 503 SERVICE_UNAVAILABLE when Doctor Service cannot be reached during new-slot lookup/reservation. Use valid confirmed appointment and available new slot; verify the configured test appointment/slot setup first."
+          },
+          "response": []
         }
       ]
     },
@@ -612,7 +897,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Test\",\n  \"email\": \"new.patient@example.com\",\n  \"phone\": \"01012345678\",\n  \"password\": \"Test123456\",\n  \"insurance_plan_code\": \"BASIC\"\n}",
+              "raw": "{\n  \"name\": \"Postman Test Patient\",\n  \"email\": \"{{register_email}}\",\n  \"phone\": \"01000000000\",\n  \"password\": \"{{patient_password}}\",\n  \"insurance_plan_code\": \"BASIC\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -630,7 +915,7 @@
                 "register"
               ]
             },
-            "description": "Registers a patient. Use a new email address for each successful registration."
+            "description": "Expected 201. Placeholder values; register_email must be unique per run. Registration writes a patient row."
           },
           "response": []
         },
@@ -661,7 +946,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"youssef.test123@example.com\",\n  \"password\": \"Test123456\"\n}",
+              "raw": "{\n  \"email\": \"{{patient_email}}\",\n  \"password\": \"{{patient_password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -679,7 +964,7 @@
                 "login"
               ]
             },
-            "description": "Authenticates a patient using email and password."
+            "description": "Expected 200 with patient_id and name. Configure variables with test patient credentials; values are placeholders."
           },
           "response": []
         },
@@ -749,6 +1034,26 @@
               ]
             },
             "description": "Increments the patient's completed_visits count. This changes data when sent."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Patient Appointments (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{patient_base}}/api/patients/{{patient_id}}/appointments",
+            "description": "Expected 200 object with patient profile and appointments array; forwards to Appointment Service."
+          },
+          "response": []
+        },
+        {
+          "name": "Patient Appointments (POST alias in code)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{patient_base}}/api/patients/{{patient_id}}/appointments",
+            "description": "The Flask route currently accepts GET and POST, both run same retrieval handler. Expected 200 patient profile and appointments; handler reads no body."
           },
           "response": []
         }
@@ -1019,6 +1324,26 @@
               ]
             },
             "description": "ERROR CASE: Omits required login fields; should return validation error."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Patient Appointments - Patient Not Found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{patient_base}}/api/patients/999999/appointments",
+            "description": "Expected 404 NOT_FOUND for nonexistent patient."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Patient Appointments - Appointment Service Unavailable",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{patient_base}}/api/patients/{{patient_id}}/appointments",
+            "description": "Expected 503 SERVICE_UNAVAILABLE when Appointment Service is down or unreachable. Safe read request; restore Appointment Service after test."
           },
           "response": []
         }
@@ -2194,6 +2519,31 @@
             "description": "Generates and logs EMAIL and SMS notification records for an appointment. Sending adds records to the database."
           },
           "response": []
+        },
+        {
+          "name": "Send Rescheduled Notification (F2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{notification_base}}/api/notifications/send",
+            "description": "Expected 201 {logged: 2}. RESCHEDULED type is supported; writes two notification rows. Requires existing appointment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": {{appointment_id}},\n  \"type\": \"RESCHEDULED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -2462,6 +2812,38 @@
     {
       "key": "plan_code",
       "value": "BASIC"
+    },
+    {
+      "key": "patient_email",
+      "value": "patient@example.com"
+    },
+    {
+      "key": "patient_password",
+      "value": "CHANGE_ME"
+    },
+    {
+      "key": "register_email",
+      "value": "new.patient@example.com"
+    },
+    {
+      "key": "appointment_date",
+      "value": "2026-12-27"
+    },
+    {
+      "key": "new_slot_id",
+      "value": "3"
+    },
+    {
+      "key": "confirmed_appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "cancelled_appointment_id",
+      "value": "999997"
+    },
+    {
+      "key": "completed_appointment_id",
+      "value": "999996"
     }
   ]
 }
