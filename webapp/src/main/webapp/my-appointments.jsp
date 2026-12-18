@@ -48,15 +48,20 @@
                   <td>
                     <c:choose>
                       <c:when test="${appointment.status != 'CONFIRMED'}">None</c:when>
-                      <c:when test="${requestScope.cancelEnabled and not empty requestScope.cancelToken}">
-                        <form method="post" action="${ctx}/cancel-appointment">
-                          <input type="hidden" name="appointment_id" value="<c:out value='${appointment.appointment_id}'/>">
-                          <input type="hidden" name="cancel_token" value="<c:out value='${requestScope.cancelToken}'/>">
-                          <button type="submit">Cancel</button>
-                        </form>
-                      </c:when>
                       <c:otherwise>
-                        <button type="button" disabled>Cancel (not connected)</button>
+                        <a class="btn" href="${ctx}/reschedule?appointment_id=<c:out value='${appointment.appointment_id}'/>">Reschedule</a>
+                        <c:choose>
+                          <c:when test="${requestScope.cancelEnabled and not empty requestScope.cancelToken}">
+                            <form method="post" action="${ctx}/cancel-appointment" style="display:inline">
+                              <input type="hidden" name="appointment_id" value="<c:out value='${appointment.appointment_id}'/>">
+                              <input type="hidden" name="cancel_token" value="<c:out value='${requestScope.cancelToken}'/>">
+                              <button type="submit">Cancel</button>
+                            </form>
+                          </c:when>
+                          <c:otherwise>
+                            <button type="button" disabled>Cancel (not connected)</button>
+                          </c:otherwise>
+                        </c:choose>
                       </c:otherwise>
                     </c:choose>
                   </td>
