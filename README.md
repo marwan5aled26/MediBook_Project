@@ -1,14 +1,14 @@
-# MediBook-7: Clinic Appointment System
+# MediBook-7 — Clinic Appointment System
 
-**Course:** IS434 Service-Oriented Architecture, team programming project
-**Team number (T):** 7
-**Status:** Phase 1 completed. Backend functionality for booking, appointment management, billing, and notifications has been implemented. Rescheduling is implemented as an optional bonus. Full JSP–Backend integration testing is pending.
+**Course:** IS434 – Service-Oriented Architecture  
+**Team:** 7  
+**Repository:** https://github.com/marwan5aled26/MediBook_Project
 
-MediBook is a booking and billing system for a private clinic. It is split into one **Java JSP web application** (the user interface) and **five Python Flask microservices**. Each service owns its own tables and talks to the others only through REST APIs with JSON.
+MediBook is a clinic appointment and billing system built with a Java JSP/Servlet web application and five independent Python Flask microservices. The web application provides the user interface, while the services communicate through REST APIs using JSON. Each service owns its own database tables and accesses other services only through their APIs.
 
 ---
 
-## 1. Team
+## 1. Team Members
 
 | Student ID | Name |
 |---|---|
@@ -19,295 +19,390 @@ MediBook is a booking and billing system for a private clinic. It is split into 
 | 20231187 | Nada Shaaban Abdelrahman |
 | 20240833 | Yasmine Mohamed Maher |
 
-### Who owns what (Phase 1)
-
-| # | Part | Owner |
-|---|---|---|
-| 1 | Database (`schema.sql`, `sample_data.sql`, `clinic_user`) + Notification & Appointment Service (`/health` and the error format) | Youssef Ramadan |
-| 2 | Doctor & Schedule Service (all endpoints, safe `reserve`) | Youssef Ayman |
-| 3 | Patient Service (register, login, profile, visits) | Yasmine Mohamed |
-| 4 | Billing Service (`GET /plans`) + service health and error-format work | Youssef Mohamed |
-| 5 | JSP part 1: `login.jsp`, `register.jsp`, `LoginServlet`, `RegisterServlet`, session | Nada Shaaban |
-| 6 | JSP part 2: `index.jsp`, `slots.jsp`, `DoctorServlet`, `SlotServlet`, Tomcat project and config | Marwan Khaled |
-
 ---
 
 ## 2. Architecture
 
-| Part | Technology | Port | Owns tables | Calls |
-|---|---|---|---|---|
-| Web app (UI) | Java JSP + Jakarta Servlets on Tomcat 10.1 | 8080 | none | all services over REST/JSON |
-| Appointment Service | Python / Flask | 5001 | `appointments` | Doctor, Patient, Billing, Notification |
-| Doctor & Schedule Service | Python / Flask | 5002 | `doctors`, `slots` | none |
-| Billing Service | Python / Flask | 5003 | `insurance_plans`, `invoices` | Doctor, Patient |
-| Patient Service | Python / Flask | 5004 | `patients` | Billing |
-| Notification Service | Python / Flask | 5005 | `notification_log` | Appointment, Patient, Doctor, Billing |
-| Database | MySQL 8.0 / MariaDB 10.4.32 | 3306 | | |
+| Component | Technology | Port | Main responsibility |
+|---|---|---:|---|
+| Web application | Java JSP, Jakarta Servlets, Tomcat | 8080 | User interface and API gateway |
+| Appointment Service | Python, Flask | 5001 | Booking and appointment lifecycle |
+| Doctor & Schedule Service | Python, Flask, MySQL | 5002 | Doctors, slots, reservation and release |
+| Billing Service | Python, Flask, MySQL | 5003 | Insurance plans, quotes and invoices |
+| Patient Service | Python, Flask, MySQL | 5004 | Registration, login, profiles and patient appointments |
+| Notification Service | Python, Flask, MySQL | 5005 | EMAIL/SMS message generation and logging |
+| Database | MySQL / MariaDB | 3306 | `clinic_system` |
 
-Ground rules we follow in every service:
+### Service communication
 
-- A service runs SQL only on its own tables. Data from another service comes from its API.
-- Every response is JSON, and every error uses one format:
-  `{"error": {"code": "NOT_FOUND", "message": "..."}}`
-- Calls between services use `requests` with `timeout=3`. If the other service is down, we return `503 SERVICE_UNAVAILABLE`.
-- Parameterized SQL only, and passwords are stored hashed (`werkzeug.security`), never returned.
-- Service URLs and database settings live in one `config.py` per service, and in `config.properties` for the web app.
+- The web application calls the Flask services through HTTP REST APIs.
+- Appointment coordinates booking with Doctor & Schedule, Patient, Billing and Notification.
+- Patient retrieves appointment data through the Appointment Service.
+- Billing obtains the required patient and doctor information through their APIs.
+- Notification obtains appointment, patient, doctor, slot and billing information through the corresponding APIs.
+- A service must not query another service's tables directly.
 
----
+### Database ownership
 
-## 3. Implemented Features
-
-The project is developed in multiple phases. The following backend functionality has been implemented:
-
-| Area | Implemented functionality |
+| Service | Tables owned |
 |---|---|
-| **Database** | `schema.sql` and `sample_data.sql`, including doctors, slots, patients, appointments, insurance plans, invoices, and notification logs. |
-| **Doctor & Schedule Service (5002)** | Retrieve doctors and available slots, get slot details, reserve slots, and release slots. Slot reservation uses an atomic database update to prevent double booking. |
-| **Patient Service (5004)** | Patient registration, login, profile retrieval, and completed-visit updates. Passwords are hashed. |
-| **Billing Service (5003)** | Retrieve insurance plans, calculate billing quotes, create invoices, retrieve invoices, and cancel invoices. |
-| **Appointment Service (5001)** | Book appointments, retrieve appointment details and lists, cancel appointments, complete appointments, and reschedule confirmed appointments. |
-| **Notification Service (5005)** | Generate and log EMAIL and SMS notifications for confirmed, cancelled, completed, and rescheduled appointments. |
-| **Web Application (8080)** | JSP pages and Jakarta Servlets for authentication, doctor browsing, and available-slot browsing. |
-
-### Appointment Management
-
-The Appointment Service supports the following operations:
-
-- `POST /api/appointments/book` – Book a new appointment.
-- `GET /api/appointments/{appointment_id}` – Retrieve an appointment.
-- `GET /api/appointments` – Retrieve appointments using patient or doctor/date filters.
-- `PUT /api/appointments/{appointment_id}/cancel` – Cancel an appointment.
-- `PUT /api/appointments/{appointment_id}/complete` – Mark an appointment as completed.
-- `PUT /api/appointments/{appointment_id}/reschedule` – Reschedule a confirmed appointment to another available slot belonging to the same doctor.
-
-### Rescheduling Rules
-
-- Only appointments with `CONFIRMED` status can be rescheduled.
-- The new slot must exist, be available, and belong to the same doctor.
-- The new slot is reserved before updating the appointment.
-- The old slot is released after the appointment is successfully updated.
-- A `RESCHEDULED` notification is sent after a successful reschedule.
-- The existing appointment record is updated; a new appointment is not created.
-
-### Notifications
-
-The Notification Service supports these notification types:
-
-- `CONFIRMED`
-- `CANCELLED`
-- `COMPLETED`
-- `RESCHEDULED`
-
-Notifications are generated as EMAIL and SMS messages and stored in `notification_log`. In the current implementation, messages are printed to the console rather than sent through an external email or SMS provider.
-
-### Error Handling and Reliability
-
-- Services use a consistent JSON error response format.
-- Inter-service HTTP requests use timeouts.
-- Slot reservation uses an atomic update to prevent two requests from booking the same slot.
-- Compensation operations are used in booking and rescheduling workflows when certain steps fail.
-- Operations across multiple microservices are not part of one distributed database transaction; some failure scenarios may require reconciliation.
-
-### Testing Status
-
-The Reschedule API has been tested using Postman for successful rescheduling and several validation and conflict scenarios, including unavailable slots, missing appointments, invalid slot IDs, and cancelled appointments.
-
-Full end-to-end integration testing between the JSP web application and all backend microservices is still pending.
+| Doctor & Schedule | `doctors`, `slots` |
+| Patient | `patients` |
+| Appointment | `appointments` |
+| Billing | `insurance_plans`, `invoices` |
+| Notification | `notification_log` |
 
 ---
 
-## 4. Requirements
+## 3. Implemented Functionality
 
-| Software | Version | Used for |
+### Doctor & Schedule Service
+
+- List doctors and retrieve a doctor by ID.
+- List a doctor's slots.
+- Retrieve a slot by ID.
+- Reserve an available slot.
+- Release a booked slot.
+- Reservation uses a database update to prevent the same slot from being booked twice.
+
+### Patient Service
+
+- Register a patient.
+- Log in and validate credentials.
+- Retrieve a patient profile.
+- Update completed visits.
+- Retrieve a patient's appointments by calling the Appointment Service.
+- Passwords are stored as hashes and are not returned in API responses.
+
+### Billing Service
+
+- Retrieve an insurance plan.
+- Calculate a booking quote.
+- Create an invoice.
+- Retrieve an invoice by appointment ID.
+- Cancel an invoice.
+- Apply the project's booking fee, loyalty discount and insurance rules.
+
+### Appointment Service
+
+- Book an appointment.
+- Retrieve an appointment by ID.
+- List appointments by patient ID.
+- List a doctor's appointments for a specified date.
+- Cancel a confirmed appointment.
+- Mark a confirmed appointment as completed.
+- Reschedule a confirmed appointment (optional bonus feature).
+
+### Notification Service
+
+- Generate EMAIL and SMS notification content.
+- Log both messages in `notification_log`.
+- Support the notification types `CONFIRMED`, `CANCELLED`, `COMPLETED` and `RESCHEDULED`.
+- Messages are currently printed to the service console; no external email or SMS provider is configured.
+
+### Web Application
+
+The JSP/Servlet application includes:
+
+- Patient registration, login and logout.
+- Doctor browsing and slot browsing.
+- Appointment booking and confirmation.
+- My Appointments page.
+- Appointment cancellation.
+- Error page and error handling.
+- Doctor dashboard (F1) to view appointments by doctor and date and mark appointments completed.
+- Rescheduling page (F2 bonus) for a patient's own confirmed appointment.
+
+---
+
+## 4. API Endpoints
+
+All service endpoints return JSON unless otherwise noted.
+
+### Appointment Service — `http://localhost:5001`
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| JDK | 17 or newer (we tested with JDK 26; JDK 21 LTS is recommended) | compiling and running the web app |
-| Apache Tomcat | **10.1.x** (we used 10.1.62). Do not use 9 or 10.0 | runs the JSP/Servlet app |
-| Apache NetBeans | 32 (it includes Maven) | opening, building and running the web app |
-| Python | 3.8 or newer | the five Flask services |
-| MySQL / MariaDB | MySQL 8.0 or MariaDB 10.4.32 | the `clinic_system` database |
-| Git | any recent version | cloning the repository |
-| Postman | any | testing the APIs |
+| GET | `/health` | Health check |
+| POST | `/api/appointments/book` | Book an appointment |
+| GET | `/api/appointments/{appointment_id}` | Retrieve an appointment |
+| GET | `/api/appointments?patient_id={id}` | List a patient's appointments |
+| GET | `/api/appointments?doctor_id={id}&date=YYYY-MM-DD` | Doctor dashboard appointments |
+| PUT | `/api/appointments/{appointment_id}/cancel` | Cancel an appointment |
+| PUT | `/api/appointments/{appointment_id}/complete` | Complete an appointment |
+| PUT | `/api/appointments/{appointment_id}/reschedule` | Reschedule an appointment |
 
-**Python libraries** (from each service's `requirements.txt`): `Flask`, `mysql-connector-python`, `python-dotenv`, `requests`, `Werkzeug`.
+**Rescheduling rules:** the appointment must be `CONFIRMED`; the new slot must exist, be available and belong to the same doctor. The request body is JSON:
 
-**Java libraries** (downloaded by Maven from `webapp/pom.xml`): Gson 2.10.1, Jakarta Servlet API 6.0.0 (provided by Tomcat), JSTL 3.0.
+```json
+{
+  "new_slot_id": 3
+}
+```
 
----
+The new slot is reserved before the appointment is updated. The previous slot is then released. The existing appointment is updated; a new appointment is not created.
 
-## 5. Installation (Windows)
+### Doctor & Schedule Service — `http://localhost:5002`
 
-Install in this order.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| GET | `/api/doctors` | List doctors |
+| GET | `/api/doctors/{doctor_id}` | Retrieve a doctor |
+| GET | `/api/doctors/{doctor_id}/slots` | List a doctor's slots |
+| GET | `/api/slots/{slot_id}` | Retrieve a slot |
+| PUT | `/api/slots/{slot_id}/reserve` | Reserve a slot |
+| PUT | `/api/slots/{slot_id}/release` | Release a slot |
 
-### 5.1 Database Server
+### Billing Service — `http://localhost:5003`
 
-You can use either MySQL Server 8.0 or XAMPP (MariaDB).
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| GET | `/api/billing/plans/{plan_code}` | Retrieve an insurance plan |
+| POST | `/api/billing/quote` | Calculate a quote |
+| POST | `/api/billing/invoices` | Create an invoice |
+| GET | `/api/billing/invoices/{appointment_id}` | Retrieve an invoice |
+| PUT | `/api/billing/invoices/{appointment_id}/cancel` | Cancel an invoice |
 
-**Option A: MySQL Server 8.0**
+### Patient Service — `http://localhost:5004`
 
-1. Install MySQL Server 8.0 using the MySQL Installer: <https://dev.mysql.com/downloads/installer>.
-2. MySQL Workbench is optional and can be used to view and execute SQL queries.
-3. Remember the `root` password you choose.
-4. Make sure the MySQL service is running.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/api/patients/register` | Register a patient |
+| POST | `/api/patients/login` | Authenticate a patient |
+| GET | `/api/patients/{patient_id}` | Retrieve a patient profile |
+| PUT | `/api/patients/{patient_id}/visits` | Increment completed visits |
+| GET | `/api/patients/{patient_id}/appointments` | Retrieve patient details and appointments |
 
-**Option B: XAMPP (MariaDB)**
+The current Flask route also accepts `POST` on the patient appointments path, but it executes the same retrieval handler. Use `GET` for the read operation.
 
-1. Download and install XAMPP: <https://www.apachefriends.org/>.
-2. Open the XAMPP Control Panel.
-3. Start the MySQL module.
-4. Open phpMyAdmin at <http://localhost/phpmyadmin/>.
+### Notification Service — `http://localhost:5005`
 
-### 5.2 Python
-
-1. Open **CMD** and check that `winget` is available:
-
-   ```cmd
-   winget --version
-   ```
-
-2. Install Python 3.12 for the current user and add it to PATH:
-
-   ```cmd
-   winget install -e --id Python.Python.3.12 --override "/quiet InstallAllUsers=0 PrependPath=1 Include_pip=1"
-   ```
-
-3. Open a **new** CMD window and check:
-
-   ```cmd
-   python --version
-   pip --version
-   ```
-
-### 5.3 JDK
-
-1. Install **Temurin JDK 21** and enable both **Add to PATH** and **Set JAVA_HOME variable**:
-
-   ```cmd
-   winget install -e --id EclipseAdoptium.Temurin.21.JDK --custom "ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome"
-   ```
-
-   Accept the Windows administrator prompt when it appears.
-
-2. Open a **new** CMD window and check:
-
-   ```cmd
-   java -version
-   javac -version
-   echo %JAVA_HOME%
-   ```
-
-3. If `JAVA_HOME` is empty, find the JDK folder and set it from CMD:
-
-   ```cmd
-   dir "C:\Program Files\Eclipse Adoptium"
-   setx JAVA_HOME "C:\Program Files\Eclipse Adoptium\<folder-name>"
-   ```
-
-   Replace `<folder-name>` with the folder shown by `dir` (for example `jdk-21.0.5.11-hotspot`). Do not add `\bin` at the end. Then open a new CMD window and run `echo %JAVA_HOME%` again.
-
-### 5.4 Tomcat
-
-1. Download **Apache Tomcat 10.1.x**, the **zip** from <https://tomcat.apache.org> (do not use the `.exe`).
-2. Extract it to a short path without spaces, **outside Program Files**, for example `C:\apache-tomcat-10.1.62`.
-
-### 5.5 NetBeans
-
-1. Download **Apache NetBeans 32** from <https://netbeans.apache.org/download> and install it. Maven is already included.
-2. Open **Tools → Servers → Add Server → Apache Tomcat or TomEE**. Set the server location to your Tomcat folder, enter any username and password (for example `admin` / `admin123`), keep **Create user if it does not exist** ticked, and click **Finish**.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/api/notifications/send` | Generate and log notifications |
+| GET | `/api/notifications?patient_id={id}` | List a patient's notification logs |
 
 ---
 
-## 6. Setup
+## 5. Error Handling and Reliability
 
-### 6.1 Get the code
+The services use a common JSON error structure:
 
-```cmd
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Resource not found"
+  }
+}
+```
+
+Common HTTP status codes:
+
+| Status | Meaning |
+|---:|---|
+| 200 | Request completed successfully |
+| 201 | Resource created |
+| 400 | Missing or invalid input |
+| 401 | Invalid login credentials |
+| 404 | Requested resource was not found |
+| 409 | Conflict, such as an invalid appointment state or unavailable slot |
+| 503 | A required service or database is unavailable |
+
+Inter-service HTTP calls use timeouts where configured. Workflows that span multiple services may use compensation steps when a later operation fails. These operations do not share one distributed database transaction, so a service failure can still require checking the affected records and slot state.
+
+---
+
+## 6. Requirements
+
+Install the following software:
+
+| Software | Version / Notes |
+|---|---|
+| Python | 3.8 or newer |
+| MySQL or MariaDB | MySQL 8.0 or compatible MariaDB |
+| Java JDK | 17 or newer |
+| Apache Tomcat | 10.1.x (Jakarta Servlet 6) |
+| Apache NetBeans or another Maven-compatible IDE | Used to open and run the web application |
+| Maven | Used to build the JSP web application; NetBeans includes Maven |
+| Postman | Used to test the REST APIs |
+
+Python dependencies are listed in each service's `requirements.txt`. Maven downloads the Java dependencies defined in `webapp/pom.xml`.
+
+---
+
+## 7. Installation and Configuration (Windows)
+
+### 7.1 Clone the repository
+
+```powershell
 git clone https://github.com/marwan5aled26/MediBook_Project.git
 cd MediBook_Project
 ```
 
-### 6.2 Create the database
+### 7.2 Create the database
 
-**Option A: MySQL command line**
+Start MySQL or MariaDB, then run the SQL files from the repository root in this order:
 
-```cmd
-mysql -u root -p < database\schema.sql
-mysql -u root -p < database\sample_data.sql
+```powershell
+mysql -u root -p < database/schema.sql
+mysql -u root -p < database/sample_data.sql
 ```
 
-You can also open the two files in MySQL Workbench and run them in the same order.
+Alternatively, import `database/schema.sql` and then `database/sample_data.sql` using phpMyAdmin or MySQL Workbench.
 
-**Option B: XAMPP using phpMyAdmin**
+The schema creates the `clinic_system` database and the `clinic_user` account used by the services. Check the database credentials in the service environment files and make sure they match your local database setup.
 
-1. Start the MySQL module from the XAMPP Control Panel.
-2. Open <http://localhost/phpmyadmin/>.
-3. Select **Import**.
-4. Choose `database/schema.sql` and click **Import**.
-5. Repeat the process with `database/sample_data.sql`.
+### 7.3 Configure the Python services
 
-`clinic_user` gets only `SELECT`, `INSERT` and `UPDATE` on `clinic_system`.
+Create and activate a virtual environment from the repository root:
 
-### 6.3 Python services
-
-From the repository root, create one virtual environment and install the requirements of every service:
-
-```cmd
+```powershell
 python -m venv .venv
-.venv\Scripts\activate
-for %s in (appointment billing doctor notification patient) do pip install -r services\%s\requirements.txt
+.\.venv\Scripts\Activate.ps1
 ```
 
-Create a `.env` file in the repository root:
+If PowerShell blocks activation, use Command Prompt instead:
+
+```cmd
+.venv\Scripts\activate
+```
+
+Install the requirements for all five services:
+
+```powershell
+pip install -r services/appointment/requirements.txt
+pip install -r services/doctor/requirements.txt
+pip install -r services/billing/requirements.txt
+pip install -r services/patient/requirements.txt
+pip install -r services/notification/requirements.txt
+```
+
+Each service has its own `.env` file in its service directory. Configure the following values in each service's `.env` file to match your local database:
 
 ```env
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=clinic_system
 DB_USER=clinic_user
-DB_PASSWORD=1234
+DB_PASSWORD=YOUR_LOCAL_DATABASE_PASSWORD
 ```
 
-The services load their database settings from this root `.env` file using `python-dotenv`.
+Do not commit real passwords or other secrets to GitHub. If the credentials in your local files differ from the example above, use the credentials configured for your own database.
+
+### 7.4 Configure the web application
+
+Open:
+
+`webapp/src/main/resources/config.properties`
+
+The default service URLs are:
+
+```properties
+team.number=7
+clinic.name=MediBook-7
+
+appointment.url=http://localhost:5001
+doctor.url=http://localhost:5002
+billing.url=http://localhost:5003
+patient.url=http://localhost:5004
+notification.url=http://localhost:5005
+```
+
+Keep these URLs consistent with the ports on which the Flask services are running.
 
 ---
 
-## 7. Running the system
+## 8. Running the System
 
-### 7.1 Start the five services
+### 8.1 Start MySQL / MariaDB
 
-Make sure MySQL or MariaDB is running. Open **five terminals** in the repository root. In each one activate the environment (`.venv\Scripts\activate`) and start one service:
+Make sure the database server is running and the `clinic_system` database has been imported.
 
-| Terminal | Command | Port |
-|---|---|---|
-| 1 | `cd services\doctor` then `python app.py` | 5002 |
-| 2 | `cd services\billing` then `python app.py` | 5003 |
-| 3 | `cd services\patient` then `python app.py` | 5004 |
-| 4 | `cd services\appointment` then `python app.py` | 5001 |
-| 5 | `cd services\notification` then `python app.py` | 5005 |
+### 8.2 Start the five Flask services
 
-Start **Billing before registering a patient with insurance**, because Patient checks the plan code through Billing.
+Open five terminals. In each terminal, navigate to the relevant service directory, activate the shared virtual environment, and run `app.py`.
 
-Check that every service is up by opening these links. Each one must return `{"service": "...", "status": "UP"}`:
+Example for Appointment Service:
 
-- <http://localhost:5001/health>
-- <http://localhost:5002/health>
-- <http://localhost:5003/health>
-- <http://localhost:5004/health>
-- <http://localhost:5005/health>
+```powershell
+cd path\to\MediBook_Project
+.\.venv\Scripts\Activate.ps1
+cd services\appointment
+python app.py
+```
 
-### 7.2 Start the web app (NetBeans)
+Repeat with the corresponding folder:
 
-1. **File → Open Project**, and choose the `webapp` folder (the one that contains `pom.xml`).
-2. Right-click the project, **Properties → Run**, and set:
-   - Server: **Apache Tomcat or TomEE**
-   - Java EE Version: **Jakarta EE 10 Web**
-   - Context Path: `/webapp`
-   - Relative URL: `/login`
-3. Right-click the project, **Run**. If NetBeans asks for a deployment server, choose Tomcat and tick **Remember Permanently**.
-4. The browser opens <http://localhost:8080/webapp/login>.
+| Service | Folder | Port |
+|---|---|---:|
+| Appointment | `services/appointment` | 5001 |
+| Doctor & Schedule | `services/doctor` | 5002 |
+| Billing | `services/billing` | 5003 |
+| Patient | `services/patient` | 5004 |
+| Notification | `services/notification` | 5005 |
+
+Run each service from its own folder so that its local `.env` file is loaded.
+
+Start Doctor & Schedule and Billing before testing workflows that depend on them. Start all five services for full application functionality.
+
+### 8.3 Check service health
+
+Open these URLs in a browser or send GET requests from Postman:
+
+- http://localhost:5001/health
+- http://localhost:5002/health
+- http://localhost:5003/health
+- http://localhost:5004/health
+- http://localhost:5005/health
+
+Each service should return a JSON response indicating that its status is `UP`.
+
+### 8.4 Run the JSP web application
+
+1. Install JDK 17+ and Apache Tomcat 10.1.x.
+2. Open NetBeans.
+3. Select **File → Open Project** and choose the `webapp` directory containing `pom.xml`.
+4. Configure the project to run on Apache Tomcat 10.1.x.
+5. Build and run the project.
+6. Open:
+
+   http://localhost:8080/webapp/login
+
+The exact context path may differ if it is changed in the IDE or server configuration.
 
 ---
 
-## 8. Project structure
+## 9. Postman Testing
+
+The Postman collection is stored in:
+
+`postman/medibook-7.postman_collection.json`
+
+Import this file into Postman to test the services. Confirm that the base URLs point to the local service ports.
+
+Recommended testing order:
+
+1. Check `/health` on all five services.
+2. Test Doctor & Schedule endpoints and confirm that available slots can be retrieved.
+3. Register a patient and test login/profile retrieval.
+4. Test Billing plans and quote/invoice operations.
+5. Book an appointment.
+6. Retrieve the appointment and the patient's appointment list.
+7. Test notifications and confirm that EMAIL/SMS log entries are created.
+8. Test cancellation and completion using separate confirmed appointments.
+9. Test the doctor dashboard query using a valid doctor ID and date.
+10. Test rescheduling using a confirmed appointment and an available slot belonging to the same doctor.
+
+**Important:** Do not run all requests blindly as a single sequence. Booking, cancellation, completion and rescheduling change database state. Use valid test IDs and follow the required order. The 503 scenarios require intentionally stopping the relevant dependent service; restore it immediately after the test.
+
+---
+
+## 10. Project Structure
 
 ```text
 MediBook_Project/
@@ -315,26 +410,38 @@ MediBook_Project/
 ├── database/
 │   ├── schema.sql
 │   └── sample_data.sql
+├── postman/
+│   └── medibook-7.postman_collection.json
 ├── services/
-│   ├── appointment/    app.py  config.py  database.py  requirements.txt
-│   ├── doctor/         app.py  config.py  database.py  requirements.txt
-│   ├── billing/        app.py  config.py  database.py  requirements.txt
-│   ├── patient/        app.py  config.py  database.py  requirements.txt
-│   └── notification/   app.py  config.py  database.py  requirements.txt
-└── webapp/             Maven project (JSP + Servlets)
+│   ├── appointment/
+│   │   ├── app.py
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   ├── requirements.txt
+│   │   └── .env
+│   ├── doctor/
+│   ├── billing/
+│   ├── patient/
+│   └── notification/
+└── webapp/
     ├── pom.xml
     └── src/main/
-        ├── java/medibook/      servlets, ApiClient, AuthFilter, Config
-        ├── resources/          config.properties (team number and service URLs)
-        └── webapp/             JSP pages and css/
+        ├── java/medibook/
+        ├── resources/config.properties
+        └── webapp/
+            ├── css/
+            └── JSP pages
 ```
 
 ---
 
-## 9. Project Status
+## 11. Project Status
 
-- **Phase 1 – Foundations:** Completed.
-- **Phase 2 – Core Services:** Backend implementation completed, including patient, doctor, billing, appointment, and notification functionality.
-- **Phase 3 – Appointment Management:** Backend implementation completed, including cancellation, completion, and compensation workflows.
-- **Optional Bonus:** Appointment rescheduling has been implemented and tested through Postman.
-- **Remaining Work:** Full JSP–Backend integration testing and final end-to-end verification.
+The repository contains the implementation for the three project phases:
+
+- **Phase 1 — Foundations:** database, Doctor & Schedule Service, Patient Service, health checks and initial JSP pages.
+- **Phase 2 — Booking:** appointment booking and retrieval, billing workflows, notifications and booking-related JSP pages.
+- **Phase 3 — Full System:** appointment cancellation and completion, compensation/error handling, patient appointment aggregation, the F1 doctor dashboard and related JSP pages.
+- **Optional F2 Bonus:** appointment rescheduling through the backend and JSP flow.
+
+The source code includes the listed backend routes and web application components. A complete live end-to-end run should still be performed on the target machine before the final demonstration, using its own database credentials and test data.
