@@ -357,13 +357,17 @@ def cancel_appointment(appointment_id):
     cursor.close()
     connection.close()
     release_reply = requests.put(f"{DOCTOR_URL}/api/slots/{appointment_data['slot_id']}/release")
-    invoiceCancel = requests.put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel")
     if release_reply.status_code != 200:
         app.logger.error(f"Failed to release slot {appointment_data['slot_id']} for appointment {appointment_id}")
         return error_response("SERVICE_UNAVAILABLE", "Doctor service is not available", 503)
+
+
+    invoiceCancel = requests.put(f"{BILLING_URL}/api/billing/invoices/{appointment_id}/cancel")
     if invoiceCancel.status_code != 200:
         app.logger.error(f"Failed to cancel invoice for appointment {appointment_id}")
         return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+
+        
     notification = requests.post(f"{NOTIFICATION_URL}/api/notifications/send", json={"appointment_id": appointment_id, "type": "CANCELLED"})
     if notification.status_code != 201:
         app.logger.error(f"Failed to send cancellation notification for appointment {appointment_id}")
