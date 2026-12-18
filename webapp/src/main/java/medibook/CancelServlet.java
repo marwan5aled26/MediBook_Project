@@ -20,7 +20,7 @@ public class CancelServlet extends HttpServlet {
     private static final String TOKEN_KEY = "appointmentCancelToken";
 
     private static boolean enabled() {
-        return true;
+        return !"false".equalsIgnoreCase(System.getProperty("medibook.cancel.enabled", "true"));
     }
 
     // Called only after the listing servlet receives and validates the patient's list.
