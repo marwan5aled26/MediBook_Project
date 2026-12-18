@@ -74,6 +74,15 @@ public class ApiClient {
                 .build());
     }
 
+    /** PUT with a JSON body (used by the reschedule, which needs new_slot_id). */
+    public static Result put(String url, JsonObject json) {
+        return send(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(gson.toJson(json)))
+                .build());
+    }
+
     private static Result send(HttpRequest request) {
         Result result = new Result();
         try {
