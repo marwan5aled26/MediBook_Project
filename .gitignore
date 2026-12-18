@@ -15,3 +15,7 @@ nb-configuration.xml
 /.vs
 webapp/src/main/webapp/META-INF/
 /database/test.sql
+# Environment variables and secrets
+.env
+.env.*
+!.env.example

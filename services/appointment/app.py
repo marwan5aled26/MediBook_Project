@@ -389,6 +389,266 @@ def complete_appointment(appointment_id):
     return jsonify({"appointment_id": appointment_id, "status": "COMPLETED"}), 200
 
 
+@app.route("/api/appointments/<int:appointment_id>/reschedule", methods=["PUT"])
+def reschedule_appointment(appointment_id):
+    body = request.get_json(silent=True)
+
+    # 1. Validate request body
+    if not isinstance(body, dict):
+        return error_response("VALIDATION_ERROR", "Body must be JSON", 400)
+
+    new_slot_id = body.get("new_slot_id")
+
+    if type(new_slot_id) is not int or new_slot_id <= 0:
+        return error_response(
+            "VALIDATION_ERROR",
+            "new_slot_id must be a positive integer",
+            400
+        )
+
+    # 2. Get the current appointment
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT appointment_id, patient_id, doctor_id, slot_id, status
+            FROM appointments
+            WHERE appointment_id = %s
+            """,
+            (appointment_id,)
+        )
+
+        appointment = cursor.fetchone()
+
+    except mysql.connector.Error:
+        app.logger.exception("Could not fetch appointment for rescheduling")
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Appointment database is not available",
+            503
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+    if appointment is None:
+        return error_response(
+            "NOT_FOUND",
+            f"Appointment {appointment_id} not found",
+            404
+        )
+
+    if appointment["status"] != "CONFIRMED":
+        return error_response(
+            "INVALID_STATUS",
+            "Only confirmed appointments can be rescheduled",
+            409
+        )
+
+    old_slot_id = appointment["slot_id"]
+    doctor_id = appointment["doctor_id"]
+
+    if new_slot_id == old_slot_id:
+        return error_response(
+            "VALIDATION_ERROR",
+            "New slot must be different from the current slot",
+            400
+        )
+
+    # 3. Get and validate the new slot
+    try:
+        slot_reply = requests.get(
+            f"{DOCTOR_URL}/api/slots/{new_slot_id}",
+            timeout=3
+        )
+
+        if slot_reply.status_code == 404:
+            return error_response("NOT_FOUND", "New slot not found", 404)
+
+        if slot_reply.status_code != 200:
+            return error_response(
+                "SERVICE_UNAVAILABLE",
+                "Doctor service is not available",
+                503
+            )
+
+        new_slot = slot_reply.json()
+
+    except (requests.RequestException, ValueError):
+        app.logger.exception("Could not retrieve new slot")
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Doctor service is not available",
+            503
+        )
+
+    if new_slot.get("doctor_id") != doctor_id:
+        return error_response(
+            "VALIDATION_ERROR",
+            "New slot must belong to the same doctor",
+            400
+        )
+
+    if new_slot.get("status") != "AVAILABLE":
+        return error_response(
+            "SLOT_NOT_AVAILABLE",
+            f"Slot {new_slot_id} is not available",
+            409
+        )
+
+    # Check for an existing confirmed appointment using this slot
+    if slot_has_appointment(new_slot_id):
+        return error_response(
+            "SLOT_NOT_AVAILABLE",
+            f"Slot {new_slot_id} is already assigned to an appointment",
+            409
+        )
+
+    # 4. Reserve the new slot atomically
+    try:
+        reserve_reply = requests.put(
+            f"{DOCTOR_URL}/api/slots/{new_slot_id}/reserve",
+            timeout=3
+        )
+
+    except requests.RequestException:
+        app.logger.exception("Could not reserve new slot %s", new_slot_id)
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Could not confirm the new slot reservation",
+            503
+        )
+
+    if reserve_reply.status_code == 409:
+        return error_response(
+            "SLOT_NOT_AVAILABLE",
+            f"Slot {new_slot_id} is already booked",
+            409
+        )
+
+    if reserve_reply.status_code == 404:
+        return error_response("NOT_FOUND", "New slot not found", 404)
+
+    if reserve_reply.status_code != 200:
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Doctor service is not available",
+            503
+        )
+
+    # 5. Update the appointment in the database
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            UPDATE appointments
+            SET slot_id = %s
+            WHERE appointment_id = %s
+            AND status = 'CONFIRMED'
+            AND slot_id = %s
+            """,
+            (new_slot_id, appointment_id, old_slot_id)
+        )
+
+        if cursor.rowcount == 0:
+            connection.rollback()
+            release_slot(new_slot_id)
+
+            return error_response(
+                "INVALID_STATUS",
+                "Appointment changed before rescheduling could finish",
+                409
+            )
+
+        connection.commit()
+
+    except mysql.connector.Error:
+        if connection is not None:
+            connection.rollback()
+
+        app.logger.exception("Failed to update appointment during rescheduling")
+        release_slot(new_slot_id)
+
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Appointment database is not available",
+            503
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+    # 6. Release the old slot
+    old_slot_released = True
+
+    try:
+        release_reply = requests.put(
+            f"{DOCTOR_URL}/api/slots/{old_slot_id}/release",
+            timeout=3
+        )
+
+        if release_reply.status_code != 200:
+            old_slot_released = False
+            app.logger.error(
+                "Could not release old slot %s for appointment %s",
+                old_slot_id,
+                appointment_id
+            )
+
+    except requests.RequestException:
+        old_slot_released = False
+        app.logger.exception("Doctor service unavailable while releasing old slot")
+
+    # 7. Send rescheduling notification
+    notification_status = "SENT"
+
+    try:
+        notification_reply = requests.post(
+            f"{NOTIFICATION_URL}/api/notifications/send",
+            json={
+                "appointment_id": appointment_id,
+                "type": "RESCHEDULED"
+            },
+            timeout=3
+        )
+
+        if notification_reply.status_code != 201:
+            notification_status = "FAILED"
+
+    except requests.RequestException:
+        notification_status = "FAILED"
+        app.logger.exception(
+            "Notification failed for appointment %s",
+            appointment_id
+        )
+
+    # 8. Return the result
+    return jsonify({
+        "message": "Appointment rescheduled successfully",
+        "appointment_id": appointment_id,
+        "status": "CONFIRMED",
+        "old_slot_id": old_slot_id,
+        "new_slot_id": new_slot_id,
+        "old_slot_released": old_slot_released,
+        "notification": notification_status
+    }), 200
+
 @app.errorhandler(HTTPException)
 def handle_http_error(e):
     codes = {400: "VALIDATION_ERROR", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
