@@ -8,20 +8,7 @@ MediBook is a clinic appointment and billing system built with a Java JSP/Servle
 
 ---
 
-## 1. Team Members
-
-| Student ID | Name |
-|---|---|
-| 20230383 | Marwan Khaled Sayed |
-| 20230483 | Youssef Ayman Bauomi |
-| 20230496 | Youssef Ramadan Fathy |
-| 20230511 | Youssef Mohamed Mohamed |
-| 20231187 | Nada Shaaban Abdelrahman |
-| 20240833 | Yasmine Mohamed Maher |
-
----
-
-## 1.1 Team Parameters (Team T = 7)
+## 0. Team Parameters (Team T = 7)
 
 | Parameter | Value |
 |---|---|
@@ -34,31 +21,18 @@ MediBook is a clinic appointment and billing system built with a Java JSP/Servle
 
 **Technical approach:** the official approach of the project document: `mysql-connector-python` with hand-written parameterized SQL. We do **not** use the optional Lab 08 tools (SQLAlchemy / Flask-Migrate / Flask-RESTful).
 
-## 1.2 Who Owns What
-
-| Phase | Part | Owner |
-|---|---|---|
-| 1 | Database (schema + sample data) | Marwan Khaled Sayed |
-| 1 | Doctor & Schedule Service | Youssef Ayman Bauomi |
-| 1 | Patient Service | Yasmine Mohamed Maher |
-| 1 | `/health` + error handling | Youssef Mohamed Mohamed |
-| 1 | JSP frontend (register, login, index, slots) | Nada Shaaban Abdelrahman |
-| 2 | Appointment Service (book + GET) | Youssef Ramadan Fathy |
-| 2 | Notification Service | Yasmine Mohamed Maher |
-| 2 | Postman collection (all services) | Youssef Ayman Bauomi |
-| 2 | JSP: `book.jsp` | Nada Shaaban Abdelrahman |
-| 2 | JSP: `confirmation.jsp` | Marwan Khaled Sayed |
-| 2 | Billing Service | Marwan Khaled Sayed |
-| 3 | Compensation + Error 503 in book | Yasmine Mohamed Maher |
-| 3 | Cancel & complete in Appointment Service | Youssef Ramadan Fathy |
-| 3 | Patient `GET /{id}/appointments` + Appointment `GET ?doctor_id=&date=` | Youssef Mohamed Mohamed |
-| 3 | `my-appointments.jsp`, `MyAppointmentsServlet`, `CancelServlet` | Nada Shaaban Abdelrahman |
-| 3 | `doctor.jsp`, `DoctorDashboardServlet` (F1), `error.jsp` | Marwan Khaled Sayed |
-| 3 | README, F2 reschedule, full test | Youssef Ayman Bauomi |
-
-The commit history shows who built what.
-
 ---
+
+## 1 Who owns What?
+
+| Student ID | Name | Build |
+|---|---|---|
+| 20230383 | Marwan Khaled Sayed | JSP: index, slots, confirmation, doctor dahboard, error |
+| 20230483 | Youssef Ayman Bauomi | Doctor & Schedule Service + All Postman Collection |
+| 20230496 | Youssef Ramadan Fathy | Appointment Service + Cancel & Complete |
+| 20230511 | Youssef Mohamed Mohamed | Billing & Invoices Service + Patient & Doctor GET appointments |
+| 20231187 | Nada Shaaban Abdelrahman | JSP: register, login, book, my-appointments, reshedule |
+| 20240833 | Yasmine Mohamed Maher | Notification Service + Patient Service + Compensation & 503 handling |
 
 ## 2. Architecture
 
