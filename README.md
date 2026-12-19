@@ -23,7 +23,7 @@ MediBook is a clinic appointment and billing system built with a Java JSP/Servle
 
 ---
 
-## 1 Who owns What?
+## 1. Who owns What?
 
 | Student ID | Name | Build |
 |---|---|---|
