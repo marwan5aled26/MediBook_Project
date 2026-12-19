@@ -21,6 +21,45 @@ MediBook is a clinic appointment and billing system built with a Java JSP/Servle
 
 ---
 
+## 1.1 Team Parameters (Team T = 7)
+
+| Parameter | Value |
+|---|---|
+| Clinic name | MediBook-7 |
+| Booking fee (never covered by insurance) | 20 + 7 = **27.00 EGP** |
+| Loyalty threshold (completed visits) | 3 + (7 mod 3) = **4** |
+| Loyalty discount | 10% of the consultation fee |
+
+`T = 7` is defined once in each service's `config.py` and in `webapp/src/main/resources/config.properties`.
+
+**Technical approach:** the official approach of the project document: `mysql-connector-python` with hand-written parameterized SQL. We do **not** use the optional Lab 08 tools (SQLAlchemy / Flask-Migrate / Flask-RESTful).
+
+## 1.2 Who Owns What
+
+| Phase | Part | Owner |
+|---|---|---|
+| 1 | Database (schema + sample data) | Marwan Khaled Sayed |
+| 1 | Doctor & Schedule Service | Youssef Ayman Bauomi |
+| 1 | Patient Service | Yasmine Mohamed Maher |
+| 1 | `/health` + error handling | Youssef Mohamed Mohamed |
+| 1 | JSP frontend (register, login, index, slots) | Nada Shaaban Abdelrahman |
+| 2 | Appointment Service (book + GET) | Youssef Ramadan Fathy |
+| 2 | Notification Service | Yasmine Mohamed Maher |
+| 2 | Postman collection (all services) | Youssef Ayman Bauomi |
+| 2 | JSP: `book.jsp` | Nada Shaaban Abdelrahman |
+| 2 | JSP: `confirmation.jsp` | Marwan Khaled Sayed |
+| 2 | Billing Service | Marwan Khaled Sayed |
+| 3 | Compensation + Error 503 in book | Yasmine Mohamed Maher |
+| 3 | Cancel & complete in Appointment Service | Youssef Ramadan Fathy |
+| 3 | Patient `GET /{id}/appointments` + Appointment `GET ?doctor_id=&date=` | Youssef Mohamed Mohamed |
+| 3 | `my-appointments.jsp`, `MyAppointmentsServlet`, `CancelServlet` | Nada Shaaban Abdelrahman |
+| 3 | `doctor.jsp`, `DoctorDashboardServlet` (F1), `error.jsp` | Marwan Khaled Sayed |
+| 3 | README, F2 reschedule, full test | Youssef Ayman Bauomi |
+
+The commit history shows who built what.
+
+---
+
 ## 2. Architecture
 
 | Component | Technology | Port | Main responsibility |
@@ -383,7 +422,7 @@ The Postman collection is stored in:
 
 `postman/medibook-7.postman_collection.json`
 
-Import this file into Postman to test the services. Confirm that the base URLs point to the local service ports.
+Import this file into Postman. Base URLs and test ids are collection variables (defaults: `127.0.0.1:5001-5005`). Run the collection **in order** with the Collection Runner on a freshly seeded database; the register request creates a unique patient and the booking requests chain the ids through variables. Re-run `database/sample_data.sql` before a second full run.
 
 Recommended testing order:
 
@@ -444,4 +483,17 @@ The repository contains the implementation for the three project phases:
 - **Phase 3 — Full System:** appointment cancellation and completion, compensation/error handling, patient appointment aggregation, the F1 doctor dashboard and related JSP pages.
 - **Optional F2 Bonus:** appointment rescheduling through the backend and JSP flow.
 
-The source code includes the listed backend routes and web application components. A complete live end-to-end run should still be performed on the target machine before the final demonstration, using its own database credentials and test data.
+### Known limitations
+
+- If the Doctor service is down at the moment the old slot is released during a reschedule, the old slot can stay `BOOKED` (the response then contains `"old_slot_released": false`). There is no automatic retry.
+- Cross-service operations are not one distributed transaction; compensation steps reduce, but cannot remove, inconsistent states after a crash.
+- Notifications are simulated: EMAIL and SMS are printed to the Notification service console and logged in `notification_log`.
+
+### Full test checklist (run before the demo)
+
+1. Register 3 patients (no insurance, BASIC, GOLD) and log in with each.
+2. Book an appointment: check the invoice (`booking_fee` = 27.00), the 2 `notification_log` rows, and the EMAIL/SMS in the console.
+3. Cancel it, then book the same slot again (must succeed).
+4. Reschedule to another slot of the same doctor; try an already booked slot (409) and another doctor's slot (400).
+5. Complete 4 visits for one patient and confirm the 10% loyalty discount appears on the next quote.
+6. Stop Billing, then Doctor, and confirm clean `503 SERVICE_UNAVAILABLE` JSON (no HTML, no stack trace) and that no slot stays `BOOKED` without an appointment.
