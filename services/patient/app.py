@@ -175,7 +175,7 @@ def add_visit(patient_id):
 
 
 
-@app.route("/api/patients/<int:patient_id>/appointments", methods=["GET","POST"])
+@app.get("/api/patients/<int:patient_id>/appointments")
 def get_appointments(patient_id):
     patient = find_patient(patient_id)
     if patient is None:
@@ -183,14 +183,14 @@ def get_appointments(patient_id):
 
     try:
         reply = requests.get(f"{APPOINTMENT_URL}/api/appointments?patient_id={patient_id}", timeout=3)
-    except requests.RequestException:
-        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+        appointments = reply.json() if reply.status_code == 200 else None
+    except (requests.RequestException, ValueError):
+        appointments = None
 
-    if reply.status_code != 200:
-        return error_response("SERVICE_UNAVAILABLE", "Billing service is not available", 503)
+    if appointments is None:
+        return error_response("SERVICE_UNAVAILABLE", "Appointment service is not available", 503)
 
-    #let the returns patient and appointments in one response
-    appointments = reply.json()
-    return jsonify({"patient": patient, "appointments": appointments})            
+    # the profile and the appointments in one response
+    return jsonify({"patient": patient, "appointments": appointments})          
 if __name__ == "__main__":
     app.run(port=PORT)
