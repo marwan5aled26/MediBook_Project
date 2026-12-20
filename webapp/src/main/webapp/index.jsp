@@ -61,7 +61,7 @@
         </c:otherwise>
       </c:choose>
     </div>
-       <p class="link" style="text-align: right"><a href="${ctx}/dashboard">View dashboard</a></p>
+       <p class="link" style="text-align: right"><a href="${ctx}/my-appointments">View my appointments</a></p>
   </div>
 </body>
 </html>
