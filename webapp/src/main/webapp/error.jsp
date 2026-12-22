@@ -16,7 +16,6 @@
       <c:out value="${empty message ? 'The page could not be loaded, please try again' : message}"/>
     </div>
     <div class="link">
-      <a href="${ctx}/dashboard">Back to Doctor Dashboard</a> |
       <a href="${ctx}/doctors">Browse Doctors</a>
     </div>
   </div>
