@@ -16,7 +16,15 @@
       <c:out value="${empty message ? 'The page could not be loaded, please try again' : message}"/>
     </div>
     <div class="link">
-      <a href="${ctx}/doctors">Browse Doctors</a>
+      <c:choose>
+        <c:when test="${empty sessionScope.patient_id}">
+          <a href="${ctx}/login">Back to Login</a> |
+          <a href="${ctx}/register">Create an account</a>
+        </c:when>
+        <c:otherwise>
+          <a href="${ctx}/doctors">Browse Doctors</a>
+        </c:otherwise>
+      </c:choose>
     </div>
   </div>
 </body>

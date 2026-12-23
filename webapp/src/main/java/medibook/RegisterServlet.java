@@ -41,9 +41,9 @@ public class RegisterServlet extends HttpServlet {
         if (result.isOk()) {
             resp.sendRedirect(req.getContextPath() + "/login?registered=1");
         } else {
-            // show the service's message on the same form, keep what the user typed
-            req.setAttribute("error", result.errorMessage());
-            req.getRequestDispatcher("/register.jsp").forward(req, resp);
+            // show the service's message on error.jsp
+            req.setAttribute("message", result.errorMessage());
+            req.getRequestDispatcher("/error.jsp").forward(req, resp);
         }
     }
 }

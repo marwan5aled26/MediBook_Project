@@ -40,8 +40,8 @@ public class LoginServlet extends HttpServlet {
                 Config.get("patient.url") + "/api/patients/login", body);
 
         if (!result.isOk()) {
-            req.setAttribute("error", result.errorMessage());
-            req.getRequestDispatcher("/login.jsp").forward(req, resp);
+            req.setAttribute("message", result.errorMessage());
+            req.getRequestDispatcher("/error.jsp").forward(req, resp);
             return;
         }
 
